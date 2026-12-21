@@ -1,0 +1,347 @@
+{
+  "source": "https://help.aliyun.com/zh/model-studio/cosyvoice-voice-list",
+  "verified": "2026-12-12",
+  "region": "cn-beijing",
+  "voices": [
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanyang",
+      "label": "龙安洋 · 阳光大男孩"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanhuan_v3",
+      "label": "龙安欢（V3） · 欢脱元气女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanhuan",
+      "label": "龙安欢 · 欢脱元气女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longhuhu_v3",
+      "label": "龙呼呼 · 天真烂漫女童"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longpaopao_v3",
+      "label": "龙泡泡 · 飞天泡泡音"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longjielidou_v3",
+      "label": "龙杰力豆 · 阳光顽皮男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longxian_v3",
+      "label": "龙仙 · 豪放可爱女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longling_v3",
+      "label": "龙铃 · 稚气呆板女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longshanshan_v3",
+      "label": "龙闪闪 · 戏剧化童声"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longniuniu_v3",
+      "label": "龙牛牛 · 阳光男童声"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longjiaxin_v3",
+      "label": "龙嘉欣 · 优雅粤语女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longjiayi_v3",
+      "label": "龙嘉怡 · 知性粤语女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanyue_v3",
+      "label": "龙安粤 · 欢脱粤语男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longlaotie_v3",
+      "label": "龙老铁 · 东北直率男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longshange_v3",
+      "label": "龙陕哥 · 原味陕北男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanmin_v3",
+      "label": "龙安闽 · 清纯萝莉女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longfei_v3",
+      "label": "龙飞 · 热血磁性男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyingxiao_v3",
+      "label": "龙应笑 · 清甜推销女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyingxun_v3",
+      "label": "龙应询 · 年轻青涩男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyingjing_v3",
+      "label": "龙应静 · 低调冷静女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyingling_v3",
+      "label": "龙应聆 · 温和共情女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyingtao_v3",
+      "label": "龙应桃 · 温柔淡定女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longxiaochun_v3",
+      "label": "龙小淳 · 知性积极女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longxiaoxia_v3",
+      "label": "龙小夏 · 沉稳权威女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyumi_v3",
+      "label": "YUMI · 正经青年女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanyun_v3",
+      "label": "龙安昀 · 居家暖男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanwen_v3",
+      "label": "龙安温 · 优雅知性女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanli_v3",
+      "label": "龙安莉 · 利落从容女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanlang_v3",
+      "label": "龙安朗 · 清爽利落男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyingmu_v3",
+      "label": "龙应沐 · 优雅知性女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longantai_v3",
+      "label": "龙安台 · 嗲甜台湾女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longhua_v3",
+      "label": "龙华 · 元气甜美女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longcheng_v3",
+      "label": "龙橙 · 智慧青年男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longze_v3",
+      "label": "龙泽 · 温暖元气男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longzhe_v3",
+      "label": "龙哲 · 呆板大暖男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyan_v3",
+      "label": "龙颜 · 温暖春风女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longxing_v3",
+      "label": "龙星 · 温婉邻家女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longtian_v3",
+      "label": "龙天 · 磁性理智男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longwan_v3",
+      "label": "龙婉 · 细腻柔声女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longqiang_v3",
+      "label": "龙嫱 · 浪漫风情女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longfeifei_v3",
+      "label": "龙菲菲 · 甜美娇气女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longhao_v3",
+      "label": "龙浩 · 多情忧郁男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanrou_v3",
+      "label": "龙安柔 · 温柔闺蜜女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longhan_v3",
+      "label": "龙寒 · 温暖痴情男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanzhi_v3",
+      "label": "龙安智 · 睿智轻熟男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanling_v3",
+      "label": "龙安灵 · 思维灵动女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanya_v3",
+      "label": "龙安雅 · 高雅气质女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanqin_v3",
+      "label": "龙安亲 · 亲和活泼女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longmiao_v3",
+      "label": "龙妙 · 抑扬顿挫女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longsanshu_v3",
+      "label": "龙三叔 · 沉稳质感男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyuan_v3",
+      "label": "龙媛 · 温暖治愈女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyue_v3",
+      "label": "龙悦 · 温暖磁性女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longxiu_v3",
+      "label": "龙修 · 博才说书男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longnan_v3",
+      "label": "龙楠 · 睿智青年男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longwanjun_v3",
+      "label": "龙婉君 · 细腻柔声女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longyichen_v3",
+      "label": "龙逸尘 · 洒脱活力男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longlaobo_v3",
+      "label": "龙老伯 · 沧桑岁月爷"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longlaoyi_v3",
+      "label": "龙老姨 · 烟火从容阿姨"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longjiqi_v3",
+      "label": "龙机器 · 呆萌机器人"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longhouge_v3",
+      "label": "龙猴哥 · 经典猴哥"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longdaiyu_v3",
+      "label": "龙黛玉 · 娇率才女音"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanran_v3",
+      "label": "龙安燃 · 活泼质感女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longanxuan_v3",
+      "label": "龙安宣 · 经典直播女"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longshuo_v3",
+      "label": "龙硕 · 博才干练男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "longshu_v3",
+      "label": "龙书 · 沉稳青年男"
+    },
+    {
+      "model": "cosyvoice-v3-flash",
+      "id": "loongbella_v3",
+      "label": "Bella3.0 · 精准干练女"
+    },
+    {
+      "model": "cosyvoice-v3-plus",
+      "id": "longanyang",
+      "label": "龙安洋 · 阳光大男孩"
+    },
+    {
+      "model": "cosyvoice-v3-plus",
+      "id": "longanhuan",
+      "label": "龙安欢 · 欢脱元气女"
+    }
+  ]
+}

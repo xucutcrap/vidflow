@@ -1,0 +1,850 @@
+/* ============================================================================
+   Commercial Task History Workspace
+   Full-width fluid container with compact symmetric 20px outer & inner padding
+   ============================================================================ */
+.wb-history-workspace {
+  --history-pad-x: 20px;
+  --history-grid: minmax(260px, 2.5fr) minmax(148px, 1.15fr) 148px 148px 192px;
+  overflow-y: auto;
+  background: var(--paper);
+}
+
+.wb-history-panel {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.wb-history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px var(--history-pad-x);
+  border-bottom: 1px solid var(--edge-soft);
+  background: var(--surface);
+}
+
+.wb-history-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-tint);
+  border: 1px solid var(--edge-soft);
+}
+
+.wb-history-filters button {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wb-history-filters button:hover {
+  color: var(--ink);
+}
+
+.wb-history-filters button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgba(25, 38, 50, 0.08);
+}
+
+.wb-filter-badge {
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(25, 38, 50, 0.06);
+  color: var(--subtle);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.wb-history-filters button[aria-pressed="true"] .wb-filter-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.wb-history-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.wb-history-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: clamp(220px, 24vw, 300px);
+  height: 34px;
+  padding-inline: 10px;
+  border-radius: 7px;
+  border: 1px solid var(--edge);
+  background: var(--surface-alt);
+  color: var(--subtle);
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.wb-history-search:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.wb-history-search input,
+.wb-history-search input:focus,
+.wb-history-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.wb-history-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.wb-history-search input::placeholder {
+  color: var(--subtle);
+}
+
+.wb-history-search button {
+  appearance: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin-right: -4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--subtle);
+}
+
+.wb-history-search button:hover {
+  background: var(--surface-tint);
+  color: var(--ink);
+}
+
+.wb-history-create-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 7px;
+}
+
+/* Table Column Header & Rows — Exact 1:1 Symmetric Grid */
+.wb-history-columns {
+  display: grid;
+  grid-template-columns: var(--history-grid);
+  gap: 16px;
+  align-items: center;
+  height: 36px;
+  padding-inline: var(--history-pad-x);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--edge-soft);
+  color: var(--subtle);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wb-history-columns .is-right {
+  text-align: right;
+}
+
+.wb-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wb-history-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--history-grid);
+  gap: 16px;
+  align-items: center;
+  padding: 13px var(--history-pad-x);
+  transition: background-color 0.14s ease;
+}
+
+.wb-history-card + .wb-history-card {
+  border-top: 1px solid var(--edge-soft);
+}
+
+.wb-history-card:hover {
+  background: var(--surface-alt);
+}
+
+.wb-history-card.is-current {
+  background: var(--accent-soft);
+}
+
+.wb-history-card.is-current::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
+.wb-history-card-main {
+  appearance: none;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.wb-history-card-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.wb-history-card-main:focus-visible {
+  outline: none;
+}
+
+.wb-history-card-main:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.wb-history-cover {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  background: var(--accent-soft);
+  color: var(--accent);
+  overflow: hidden;
+  position: relative;
+  flex: none;
+}
+
+.wb-history-cover.is-live {
+  background: var(--surface-tint);
+  color: var(--muted);
+}
+
+.wb-history-cover img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+
+.wb-history-cover-placeholder {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.wb-history-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wb-history-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wb-history-title strong {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.14s ease;
+}
+
+.wb-history-card:hover .wb-history-title strong {
+  color: var(--accent);
+}
+
+.wb-history-current {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.wb-history-specs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.wb-spec-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--surface-tint);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.wb-spec-badge.is-live {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.wb-spec-badge.is-ref {
+  background: var(--surface-alt);
+  border: 1px solid var(--edge-soft);
+  color: var(--ink);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wb-spec-source {
+  font-size: 12px;
+  color: var(--subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Status Column */
+.wb-history-status {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.wb-history-status-top {
+  display: flex;
+  align-items: center;
+}
+
+.wb-history-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding-inline: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--edge-soft);
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wb-history-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.wb-history-state.tone-done {
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: var(--success-border);
+}
+
+.wb-history-state.tone-review {
+  color: var(--amber-text);
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+}
+
+.wb-history-state.tone-running {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.wb-history-state.tone-failed {
+  color: var(--rust);
+  background: var(--rust-soft);
+  border-color: var(--rust-border);
+}
+
+.wb-history-note {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wb-history-progress {
+  display: block;
+  width: 100%;
+  max-width: 132px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-tint);
+  overflow: hidden;
+}
+
+.wb-history-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2563eb;
+}
+
+/* Cost & Duration Column */
+.wb-history-cost {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+  pointer-events: none;
+}
+
+.wb-history-cost strong {
+  max-width: 100%;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wb-history-cost strong.is-muted {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--subtle);
+}
+
+.wb-history-cost span {
+  font-size: 12px;
+  color: var(--subtle);
+  white-space: nowrap;
+}
+
+/* Created Time Column */
+.wb-history-time {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wb-history-clock {
+  font-size: 12px;
+  color: var(--subtle);
+}
+
+/* Right-Aligned Actions Column */
+.wb-history-actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.wb-history-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.wb-history-open.is-primary-hint {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.wb-history-card:hover .wb-history-open:not(.wb-history-resume) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.wb-history-resume {
+  appearance: none;
+  cursor: pointer;
+  pointer-events: auto;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.wb-history-resume:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.wb-history-actions .vf-usage-link {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border-color: var(--edge);
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.wb-history-actions .vf-usage-link:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.wb-history-act-btn,
+.wb-history-delete {
+  appearance: none;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--subtle);
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.wb-history-act-btn {
+  padding: 0 9px;
+  border-color: var(--edge);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wb-history-act-btn:hover:not(:disabled) {
+  border-color: var(--amber-border);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.wb-history-delete {
+  width: 30px;
+  padding: 0;
+}
+
+.wb-history-delete:hover:not(:disabled) {
+  border-color: var(--rust-border);
+  background: var(--rust-soft);
+  color: var(--rust);
+}
+
+.wb-history-empty {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--ink);
+}
+
+.wb-history-empty.is-first-project {
+  width: min(100%, 440px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 32px 20px;
+  text-align: center;
+}
+
+.wb-history-empty-copy { min-width: 0; }
+
+.wb-history-empty .wb-history-empty-copy h2 {
+  font-family: var(--font-display);
+  margin: 0;
+  font-size: 19px;
+  font-weight: 680;
+  line-height: 1.35;
+  letter-spacing: -.02em;
+}
+
+.wb-history-empty-copy p {
+  max-width: 29em;
+  margin: 8px auto 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.wb-history-empty.is-filtered {
+  min-height: clamp(320px, 46vh, 520px);
+  padding: clamp(48px, 9vh, 88px) 24px;
+}
+
+.wb-history-art {
+  display: block;
+  order: -1;
+  width: min(100%, 200px);
+  margin-bottom: 18px;
+}
+
+.wb-history-empty h2 {
+  font-size: 19px;
+  font-weight: 680;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.wb-history-empty button {
+  margin-top: 22px;
+}
+
+.wb-history-find {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  margin-bottom: 12px;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1180px) {
+  .wb-history-workspace {
+    --history-pad-x: 16px;
+    --history-grid: minmax(220px, 2fr) minmax(128px, 1.05fr) 124px 96px 186px;
+  }
+
+  .wb-history-time {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+  }
+
+  .wb-history-card-main {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .wb-history-cover {
+    width: 82px;
+  }
+}
+
+@media (max-width: 900px) {
+  .wb-history-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .wb-history-filters {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .wb-history-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wb-history-filters button {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+
+  .wb-history-toolbar-right {
+    width: 100%;
+  }
+
+  .wb-history-search {
+    flex: 1;
+    width: auto;
+  }
+
+  .wb-history-columns {
+    display: none;
+  }
+
+  .wb-history-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main main"
+      "status cost"
+      "time actions";
+    gap: 10px 12px;
+  }
+
+  .wb-history-card-main {
+    grid-area: main;
+  }
+
+  .wb-history-title strong {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .wb-history-status {
+    grid-area: status;
+  }
+
+  .wb-history-cost {
+    grid-area: cost;
+  }
+
+  .wb-history-time {
+    grid-area: time;
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .wb-history-actions {
+    grid-area: actions;
+  }
+}
+
+@media (max-width: 520px) {
+  .wb-history-workspace {
+    --history-pad-x: 14px;
+  }
+
+  .wb-history-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "main"
+      "status"
+      "meta"
+      "actions";
+    gap: 9px;
+  }
+
+  .wb-history-card-main {
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .wb-history-cover {
+    width: 74px;
+  }
+
+  .wb-history-cost {
+    grid-area: meta;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+  }
+
+  .wb-history-time {
+    display: none;
+  }
+
+  .wb-history-actions {
+    padding-top: 9px;
+    border-top: 1px dashed var(--edge-soft);
+    justify-content: flex-end;
+  }
+
+  .wb-history-open {
+    margin-right: auto;
+  }
+}
+
+@media (max-width: 680px) {
+  .wb-history-empty.is-first-project {
+    padding: 28px 16px;
+  }
+
+  .wb-history-art {
+    width: min(100%, 180px);
+  }
+}

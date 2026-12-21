@@ -1,0 +1,121 @@
+.wb-live-workspace .wb-three-col { grid-template-columns: minmax(220px, .85fr) minmax(300px, 1fr) minmax(360px, 1.35fr); }
+.wb-live-monitor {
+  flex: none;
+  aspect-ratio: 9 / 16;
+  width: min(100%, 300px, 30dvh);
+  margin: 14px auto;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #171d1c;
+}
+.wb-live-monitor-pane > p { overflow-wrap: anywhere; }
+.wb-live-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wb-live-word-head, .wb-live-words li { display: grid; grid-template-columns: minmax(58px, 2fr) repeat(2, minmax(56px, 1fr)) auto auto auto; gap: 6px; align-items: center; }
+.wb-live-word-head { font-size: 12px; }
+.wb-live-words { display: grid; gap: 6px; max-height: 400px; overflow: auto; padding: 0; margin: 0; list-style: none; }
+.wb-live-words input { width: 100%; min-width: 0; padding-inline: 6px; }
+.wb-live-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wb-host-events { border-top: 1px solid var(--edge); padding-top: 14px; }
+.wb-host-event { padding: 10px 0; border-bottom: 1px solid var(--edge); }
+.wb-host-event summary { cursor: pointer; }
+.wb-host-transform {
+  --handle-accent: var(--amber);
+  position: absolute;
+  z-index: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 calc(2 * var(--host-unit)) var(--handle-accent),
+    0 0 0 var(--host-unit) var(--graphite);
+  pointer-events: none;
+}
+.wb-host-transform.is-overlapping { --handle-accent: #ffba83; }
+.wb-host-transform.is-cutout, .wb-host-transform.is-cutout .wb-host-move { border-radius: 4%; clip-path: none; }
+.wb-host-transform.is-cutout .wb-host-resize { left: 98%; top: 98%; }
+.wb-host-transform .wb-host-move, .wb-host-transform .wb-host-resize {
+  position: absolute;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+.wb-host-transform .wb-host-move {
+  inset: 0;
+  border: 0;
+  background: transparent;
+  clip-path: circle(50%);
+  cursor: grab;
+}
+.wb-host-transform .wb-host-move:active { cursor: grabbing; }
+.wb-host-transform .wb-host-move:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 calc(4 * var(--host-unit)) var(--handle-accent);
+}
+.wb-host-transform .wb-host-resize {
+  top: 85.355%;
+  left: 85.355%;
+  transform: translate(-50%, -50%);
+  width: min(70%, calc(26 * var(--host-unit)));
+  height: min(70%, calc(26 * var(--host-unit)));
+  display: grid;
+  place-items: center;
+  border: calc(1 * var(--host-unit)) solid var(--graphite);
+  background: var(--handle-accent);
+  color: var(--graphite);
+  font: 700 calc(17 * var(--host-unit)) / 1 sans-serif;
+  cursor: nwse-resize;
+}
+.wb-host-overlap {
+  position: absolute;
+  z-index: 2;
+  top: calc(8 * var(--host-unit));
+  left: calc(8 * var(--host-unit));
+  right: calc(8 * var(--host-unit));
+  width: fit-content;
+  max-width: calc(100% - 16 * var(--host-unit));
+  padding: calc(5 * var(--host-unit)) calc(8 * var(--host-unit));
+  border-radius: calc(5 * var(--host-unit));
+  background: #2a1b12f2;
+  color: #ffd6b2;
+  font-size: calc(12 * var(--host-unit));
+  line-height: 1.4;
+  pointer-events: none;
+}
+@media (max-width: 1120px) {
+  .wb-live-workspace .wb-three-col { grid-template-columns: minmax(210px, .8fr) minmax(280px, 1.1fr); }
+  .wb-live-workspace .wb-pane-right { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .wb-live-workspace .wb-three-col { grid-template-columns: 1fr; }
+}
+
+.wb-portrait-options { display: grid; gap: 8px; min-width: 0; }
+.wb-portrait-options progress { display: block; width: 100%; accent-color: var(--accent); }
+.wb-portrait-swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.wb-portrait-swatches button {
+  display: grid;
+  gap: 5px;
+  padding: 4px;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--muted);
+}
+.wb-portrait-swatches button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 650;
+}
+.wb-portrait-swatches button span {
+  width: 100%;
+  height: 26px;
+  border-radius: 4px;
+  background: linear-gradient(145deg, #e5d6c3 40%, #a98d70 41% 56%, #d4c3ae 57%);
+  box-shadow: inset 0 0 0 1px #0001;
+}
+.wb-portrait-color { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.wb-portrait-color input[type="color"] { width: 34px; height: 30px; padding: 1px; cursor: pointer; }

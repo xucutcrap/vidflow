@@ -1,0 +1,224 @@
+{
+  "atlasUrl": "https://averrryhu.github.io/avery-motion-atlas/",
+  "videoUrl": "https://www.douyin.com/video/7715040325114383626",
+  "libraries": [
+    {
+      "id": "vidflow", "name": "VidFlow 原创", "category": "叙事插画", "url": "",
+      "description": "取自《精剪》验证片的原创插画样张。启用图像服务可按镜生成连续画稿，叠加前景动作与运镜。仅用矢量时无法完整呈现纸本笔触。"
+    },
+    {
+      "id": "lemo-opuscar",
+      "name": "Lemo-Opuscar",
+      "category": "影视画风",
+      "url": "https://lemomo-ai.github.io/lemo-opuscar/zh/",
+      "description": "从电影、插画和信息设计中选一套画面语言，适合需要全片统一视觉的解说。"
+    },
+    {
+      "id": "anidoodle",
+      "name": "Anidoodle",
+      "category": "手绘材质",
+      "url": "https://github.com/alexgreensh/anidoodle",
+      "description": "借用逐笔绘制和材质变化，把讲解做成能看见制作过程的手工动画。"
+    },
+    {
+      "id": "adu-motion-video",
+      "name": "ADU Motion Video",
+      "category": "口播包装",
+      "url": "https://adunext.github.io/adu-motion-video/examples/gallery/",
+      "description": "为真人或旁白安排字幕、证据和图解的位置。原站提供可独立使用的 .motion 模板。"
+    },
+    {
+      "id": "video-shotcraft",
+      "name": "Video ShotCraft",
+      "category": "产品镜头",
+      "url": "https://vincentwei1021.github.io/video-shotcraft/",
+      "description": "以真实界面、操作路径和前后对比组织产品演示。项目素材可在分镜阶段上传。"
+    },
+    {
+      "id": "onetake",
+      "name": "onetake",
+      "category": "连续运镜",
+      "url": "https://github.com/feitangyuan/onetake",
+      "description": "用同一主体和视线方向串起多个动作。工作台以二维机位和匹配动作近似连续镜头。"
+    },
+    {
+      "id": "openmotion",
+      "name": "OpenMotion",
+      "category": "真人剪辑",
+      "url": "https://github.com/nexu-io/openmotion",
+      "description": "参考真人叙述、证据插镜和回切的组织方式。实拍和录屏使用你提供的素材。"
+    },
+    {
+      "id": "vibe-motion",
+      "name": "Vibe Motion",
+      "category": "高阶动效",
+      "url": "https://github.com/vibe-motion/skills",
+      "description": "参考推近、旋转接力和空间切换。在工作台用二维变换表达纵深和机位变化。"
+    },
+    {
+      "id": "pdoom-video",
+      "name": "pdoom-video",
+      "category": "音乐影像",
+      "url": "https://github.com/mexicat/pdoom-video",
+      "description": "借鉴波形、频谱和逐词排字的节奏层级。工作台动画对齐口播词戳，原项目另提供音乐分析与 4K60 渲染。"
+    }
+  ],
+  "presets": [
+    {
+      "id": "vidflow-science-comic", "library": "vidflow", "name": "日式手绘科普漫画", "example": "",
+      "look": "九十年代日式少年科学杂志图鉴。浅奶油黄纸，深棕黑蘸水笔外粗内细，轮廓略抖有顿挫。水彩混合彩铅和马克笔，保留纸纹、短排线、红晕、白色干笔高光，用番茄红、姜黄、湖蓝、青绿点色。成人漫画比例，眉眼和嘴角传情。按新题材设计原创角色，锁定发型、衣着、体态、随身物件和相对尺度。单幅满版，前中后景遮挡，主体居中，底部约 12% 留浅暖色环境延伸。避开拼图、幼儿大头、扁平色块和写实渲染。",
+      "rhythm": "用手与道具的接触、视线和反应演出知识点。使用混合制作。锁住机位，先蓄力再动作，接触时加速，受力主体随之反应，最后回弹停稳。随重音切手部或表情特写。相同姿态用同一画稿换取景，姿态变化另画。用动作匹配切镜或前景遮挡接场，笑点留停顿。主体道具独立运动，少量强调线、汗珠辅助。",
+      "palette": ["#FFF1CD","#493324","#FFF8E6","#2D201B","#D74A32","#357E98"],
+      "family":"original", "background":"solid", "motion":"directed", "layouts":[], "animatedArtwork":true,
+      "examples": [
+        {"id":"scene", "function":"交代场景与人物行动", "modes":["叙事插画","人物表演"], "action":"用完整场景表现视线、手部接触和道具的前后遮挡。"},
+        {"id":"reaction", "function":"揭示细节与反应", "modes":["插画特写","运镜"], "action":"从同一画稿切到物件或神情，姿态变化时换稿，保留光向与空间。"},
+        {"id":"motion", "function":"突出转折或运动轨迹", "modes":["场景插画","动态前景"], "action":"以插画承载场景，分层叠加有动作依据的前景、手绘动势线或局部图解。"}
+      ]
+    },
+    {
+      "id": "lemo-whiteboard", "library": "lemo-opuscar", "name": "白板逐笔讲解",
+      "example": "https://lemomo-ai.github.io/lemo-opuscar/zh/styles/whiteboard/",
+      "look": "暖白背景配深墨线条，主体用手画轮廓，蓝色只给当前关注对象，箭头和短标签贴着真实图形。",
+      "rhythm": "物体先成形，讲到关系时再补箭头。上一拍的主体留作下一拍参照，复杂处停一下再揭示。",
+      "palette": ["#F7F3E8", "#20333C", "#FFFFFF", "#172C34", "#15698A", "#B8C9C8"],
+      "family": "paper-workbench", "background": "solid", "motion": "reveal", "layouts": ["flow", "document", "comparison"]
+    },
+    {
+      "id": "lemo-swiss", "library": "lemo-opuscar", "name": "瑞士网格排字",
+      "example": "https://lemomo-ai.github.io/lemo-opuscar/zh/styles/swiss-motion/",
+      "look": "用左对齐的网格、克制的黑白对比和一处朱红。大号数字与图形共享基线，说明文字只保留必要标签。",
+      "rhythm": "让数据沿网格换位，重音处用尺寸差或一根动线强调比较关系，数字稳定后再换构图。",
+      "palette": ["#F3F1E6", "#222320", "#FFFFFF", "#1D1F1C", "#BD351F", "#BDBBA9"],
+      "family": "editorial", "background": "grid", "motion": "cut", "layouts": ["comparison", "emphasis", "document"]
+    },
+    {
+      "id": "lemo-vintage", "library": "lemo-opuscar", "name": "复古版画拼贴",
+      "example": "https://lemomo-ai.github.io/lemo-opuscar/zh/styles/vintage-collage/",
+      "look": "面向成年人的历史叙事。以铜版画排线、斜射的暖光、墨色剪影和一处朱红构成有纵深的空间。前景遮挡、中景人物、远处建筑分层。让同一人物带着目的进入场景，碰到阻力，做出选择，承受后果。",
+      "rhythm": "让一个跨镜动作串起时代和场所。先给局部线索，观众心里有疑问时再揭开全貌。用动作衔接的硬切、跟拍和一次有分量的拉远表现人与环境的尺度。不要逐句摆放图标或漂浮贴纸。",
+      "mode": "dark", "palette": ["#0D1B1D", "#274749", "#FFF4D4", "#0A1416", "#BB3624", "#B58952"],
+      "family": "engraving-collage", "background": "solid", "motion": "cut", "layouts": []
+    },
+    {
+      "id": "lemo-oil-painting", "library": "lemo-opuscar", "name": "厚涂油画",
+      "example": "https://lemomo-ai.github.io/lemo-opuscar/zh/styles/impasto/",
+      "look": "用富有笔触的暖色叠出明暗块，深棕边缘和靛蓝阴影塑造主体。绘图以疏密不同的短线和不规则色块模拟笔触。",
+      "rhythm": "先保留整体轮廓，再依次补中间色、亮部和细节，慢推靠近动作发生的位置，避免移动整幅画遮住细节。",
+      "mode": "dark", "palette": ["#241E29", "#59405D", "#FFEECD", "#2B1F26", "#E1AE5D", "#665375"],
+      "family": "editorial", "background": "radial", "motion": "reveal", "layouts": ["emphasis", "flow", "comparison"]
+    },
+    {
+      "id": "anidoodle-watercolor", "library": "anidoodle", "name": "水彩晕染",
+      "example": "https://github.com/alexgreensh/anidoodle#it-draws-then-it-moves",
+      "look": "保留素纸留白，用不规则的薄色块和细线稿表现水彩边缘。重叠色面用同色系深浅区分。",
+      "rhythm": "先交代轮廓，再从一个接触点扩展成色面。让一个局部小动作带出下一拍，层次之间有停顿。",
+      "palette": ["#F4EDDD", "#283832", "#FCF6E8", "#24342D", "#A14639", "#87A89C"],
+      "family": "paper-workbench", "background": "solid", "motion": "reveal", "layouts": ["flow", "emphasis", "comparison"]
+    },
+    {
+      "id": "anidoodle-ink", "library": "anidoodle", "name": "水墨与留白",
+      "example": "https://github.com/alexgreensh/anidoodle/blob/main/assets/readme/drawing.gif",
+      "look": "以淡墨剪影、干笔边缘和空白构成层次，重点用暖红小色块标记。主体关系靠前后浓淡和大小说明。",
+      "rhythm": "从一笔长线引出运动方向，下一拍叠近处浓墨，信息落定后让背景继续保持安静。",
+      "palette": ["#F4F0E5", "#323C37", "#FFFAEB", "#272F2A", "#A83C31", "#9C9E8F"],
+      "family": "editorial", "background": "solid", "motion": "reveal", "layouts": ["emphasis", "flow", "comparison"]
+    },
+    {
+      "id": "anidoodle-paper", "library": "anidoodle", "name": "剪纸分层",
+      "example": "https://github.com/alexgreensh/anidoodle#every-style-draws-itself",
+      "look": "把对象拆成保留手裁边缘的纸片，色块大而干净，深色偏移轮廓营造层间阴影。",
+      "rhythm": "纸片从固定方向推入互相遮挡，用掀开、抽拉或拼接揭示关系，停留结果供观众辨认。",
+      "palette": ["#EDE2CE", "#34373B", "#FAF0D8", "#2A2F36", "#B13728", "#73918A"],
+      "family": "paper-workbench", "background": "solid", "motion": "reveal", "layouts": ["flow", "comparison", "emphasis"]
+    },
+    {
+      "id": "adu-terminal", "library": "adu-motion-video", "name": "口播旁的终端演示",
+      "example": "https://adunext.github.io/adu-motion-video/examples/gallery/?template=01-C",
+      "look": "深色工作区只留一块高对比终端。真人模式把演示放在避让讲者的位置，命令和反馈各有固定位置。",
+      "rhythm": "提到动作才写入短命令或点亮光标，保留结果片刻，再高亮下一项。需要真实结果时用录屏证明。",
+      "mode": "dark", "palette": ["#121E24", "#233638", "#F3FFF7", "#182A27", "#90E5B7", "#304E49"],
+      "family": "screen-demo", "background": "grid", "motion": "highlight", "layouts": ["interface", "flow", "document"]
+    },
+    {
+      "id": "adu-editorial", "library": "adu-motion-video", "name": "杂志分栏口播",
+      "example": "https://adunext.github.io/adu-motion-video/examples/gallery/?template=01-D",
+      "look": "用清晰的栏线和大留白分开讲者、短结论和证据，保留原稿一小段可读文字或与主题直接相关的图形。",
+      "rhythm": "先让讲者交代问题，在举例时把画面重心移给证据，结论时收起插图回到口述。",
+      "palette": ["#EEE8DC", "#292B29", "#FFFAEF", "#252723", "#965135", "#BCB8A9"],
+      "family": "editorial", "background": "solid", "motion": "reveal", "layouts": ["document", "comparison", "emphasis"]
+    },
+    {
+      "id": "shotcraft-scanline", "library": "video-shotcraft", "name": "界面取证与局部放大",
+      "example": "https://vincentwei1021.github.io/video-shotcraft/media/scanline-annotate-focus.mp4",
+      "look": "围绕一个真实界面安排聚焦框、标记线和局部放大。缺少实录时用标明示意的原创界面。",
+      "rhythm": "先看功能在整体界面的位置，再跟随操作目标推近，发现关键结果后定格让观众读清。",
+      "mode": "dark", "palette": ["#101F26", "#233C4C", "#F1FCFF", "#10222C", "#72DFC4", "#325060"],
+      "family": "screen-demo", "background": "grid", "motion": "highlight", "layouts": ["interface", "document", "flow"]
+    },
+    {
+      "id": "shotcraft-slider", "library": "video-shotcraft", "name": "前后对照滑杆",
+      "example": "https://vincentwei1021.github.io/video-shotcraft/media/before-after-slider-scrub.mp4",
+      "look": "两侧使用同一取景与同一比例，区分变化前后的色彩只服务具体差异，分界线清楚可跟踪。",
+      "rhythm": "先停在原状态建立基准，再沿同一方向滑开新状态。给两个结果分别留出完整可辨认的一拍。",
+      "mode": "dark", "palette": ["#172529", "#394C47", "#F5F8F5", "#172723", "#F5BD6C", "#3C5A57"],
+      "family": "dashboard", "background": "solid", "motion": "highlight", "layouts": ["comparison", "interface", "emphasis"]
+    },
+    {
+      "id": "onetake-chain", "library": "onetake", "name": "连锁反应式长镜头",
+      "example": "https://github.com/feitangyuan/onetake/blob/main/cases/knockon-15s/knockon.mp4",
+      "look": "保持一个俯视参照面和一致光色，关键道具沿固定路径接力，每步都有可追踪的因果关系。",
+      "rhythm": "让前一步的终点成为下一个动作的起点，尽量让同一主体在相邻拍点位置一致，用匹配动作延续视线。",
+      "mode": "dark", "palette": ["#222A28", "#444D46", "#FFF3D6", "#252921", "#EAC15D", "#607269"],
+      "family": "editorial", "background": "solid", "motion": "reveal", "layouts": ["flow", "emphasis"]
+    },
+    {
+      "id": "onetake-interface", "library": "onetake", "name": "界面容器连续变形",
+      "example": "https://github.com/feitangyuan/onetake/blob/main/cases/skill-demo-15s/skill-demo.mp4",
+      "look": "输入框、进度和预览区域共享同一个外框及配色，视线中心一路跟随用户正在处理的对象。",
+      "rhythm": "用同源形状的缩放、平移和遮挡衔接状态。只在结果可见时放大，尽量保留变化前后的同一轮廓。",
+      "mode": "dark", "palette": ["#182227", "#2B4552", "#F3FEFF", "#1B272E", "#A0DAFF", "#526772"],
+      "family": "screen-demo", "background": "solid", "motion": "reveal", "layouts": ["interface", "flow", "emphasis"]
+    },
+    {
+      "id": "openmotion-cutaway", "library": "openmotion", "name": "真人讲解与证据插镜",
+      "example": "https://github.com/nexu-io/openmotion#ai-talking-head-edits",
+      "look": "让人物或真实素材占据画面主要位置，桌面道具和屏幕使用同一套中性配色。辅助标注靠近内容。",
+      "rhythm": "讲者说清问题后，在具体动词处切操作；旁白延续，到结果或判断再回讲者。纯旁白用素材和图解接力。",
+      "palette": ["#EEE9DD", "#343732", "#FBF6EA", "#29322C", "#3B6D58", "#9AA39A"],
+      "family": "editorial", "background": "solid", "motion": "cut", "layouts": ["interface", "document", "emphasis"]
+    },
+    {
+      "id": "openmotion-numbered", "library": "openmotion", "name": "一个动词一拍",
+      "example": "https://github.com/nexu-io/openmotion#creator-video-gallery",
+      "look": "每拍只有一个可辨认的操作对象。需要序号时将它放进边角，正文只留动词和物件名。",
+      "rhythm": "按说话重音逐项揭示，让画面各自展示一次具体动作。连续两项之间保持主体尺度稳定。",
+      "mode": "dark", "palette": ["#202736", "#3C4E65", "#F6FAFF", "#1A2533", "#B7DB76", "#55667D"],
+      "family": "editorial", "background": "solid", "motion": "cut", "layouts": ["flow", "emphasis", "comparison"]
+    },
+    {
+      "id": "vibe-orbit", "library": "vibe-motion", "name": "球面路径与空间转场",
+      "example": "https://github.com/vibe-motion/skills#threejs-earth-render",
+      "look": "以球体轮廓、前后透明度和透视弧线表现纵深，起终点靠高亮和短标签区分。",
+      "rhythm": "先建立全局坐标，再沿路径切近细节。二维画面用物件缩放、遮挡和位置衔接模拟视角移动。",
+      "mode": "dark", "palette": ["#101F31", "#304A66", "#F2F9FF", "#0F1D2A", "#79E8CF", "#3D6083"],
+      "family": "dashboard", "background": "radial", "motion": "reveal", "layouts": ["flow", "emphasis", "comparison"]
+    },
+    {
+      "id": "vibe-hypercut", "library": "vibe-motion", "name": "线条聚焦快切",
+      "example": "https://github.com/vibe-motion/skills#brand-launch-video-star",
+      "look": "高反差背景上只保留一根引导线和一个可辨认的中心物件，下一拍复用上一拍的方向或形状。",
+      "rhythm": "短促推近落在重音，顺势用匹配形状进入界面或机制。每次快速变化后停住让主要信息读得完。",
+      "mode": "dark", "palette": ["#1A1B22", "#454354", "#F7F3FF", "#20202E", "#FFC978", "#63607D"],
+      "family": "editorial", "background": "radial", "motion": "cut", "layouts": ["emphasis", "flow", "interface"]
+    },
+    {
+      "id": "pdoom-pulse", "library": "pdoom-video", "name": "脉冲图形与逐词排字",
+      "example": "https://www.youtube.com/watch?v=5EoO5413dBY",
+      "look": "用暗底、发光感轮廓和一处亮色组织波形式图形。主视觉服务口播信息，不把整个字幕重复成大字。",
+      "rhythm": "以口播重词触发平移、放大或线段张合。句尾收束并留出呼吸，按已有词戳推进，不假定音乐 BPM。",
+      "mode": "dark", "palette": ["#161822", "#3B2944", "#FFFFFF", "#141621", "#F7A476", "#7E7097"],
+      "family": "dashboard", "background": "radial", "motion": "highlight", "layouts": ["emphasis", "flow", "comparison"]
+    }
+  ]
+}

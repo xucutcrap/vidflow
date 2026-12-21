@@ -1,0 +1,34 @@
+{
+  "name": "vidflow",
+  "version": "0.1.0",
+  "description": "Local AI video workbench for creating motion-graphics, narrated explainers, and multi-track soundtracks.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xucutcrap/vidflow.git"
+  },
+  "scripts": {
+    "build": "python3 -m workbench.frontend",
+    "workbench": "python3 -m workbench.server",
+    "workbench:dashscope": "VIDEO_FACTORY_PI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1 VIDEO_FACTORY_PI_MODEL=qwen-plus VIDEO_FACTORY_PI_KEY_FILE=\"$HOME/.config/video-factory/dashscope.key\" python3 -m workbench.server"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@mozilla/readability": "0.6.0",
+    "@remotion/cli": "4.0.436",
+    "@remotion/player": "4.0.436",
+    "antd": "^6.7.3",
+    "diff": "8.0.4",
+    "esbuild": "0.28.2",
+    "jsdom": "31.2.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.436",
+    "three": "0.180.0",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "4.0.436",
+    "@remotion/renderer": "4.0.436"
+  }
+}

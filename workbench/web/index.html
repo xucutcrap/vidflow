@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VidFlow · 视频制作台</title>
+    <meta name="description" content="从创意、稿件或视频开始，制作动画、口播与多轨配乐">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%2376502e'/%3E%3Cpath fill='white' transform='translate(3 3)' d='M2 4h4l6 16H8zM9 4h13l-2 4h-9.5zM12 11h6l-2 4h-2.5z'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/app.css">
+    <script type="module" src="/app.js"></script>
+    <script>
+      (() => {
+        let version;
+        let checking = false;
+        async function checkFrontend() {
+          if (checking || document.hidden) return;
+          checking = true;
+          try {
+            const response = await fetch('/api/frontend-version', {cache: 'no-store'});
+            if (!response.ok) return;
+            const next = await response.json();
+            if (version && (next.js !== version.js || next.html !== version.html)) {
+              location.reload();
+              return;
+            }
+            if (version && next.css !== version.css) {
+              document.querySelector('link[rel="stylesheet"]').href = `/app.css?v=${next.css}`;
+            }
+            version = next;
+          } catch (_) {
+            // The next poll will retry after a temporary server interruption.
+          } finally {
+            checking = false;
+          }
+        }
+        checkFrontend();
+        setInterval(checkFrontend, 1500);
+        document.addEventListener('visibilitychange', checkFrontend);
+      })();
+    </script>
+  </head>
+  <body><div id="root"></div></body>
+</html>

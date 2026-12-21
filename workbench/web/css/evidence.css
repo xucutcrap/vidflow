@@ -1,0 +1,115 @@
+.wb-evidence-track, .wb-evidence-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.wb-evidence-track {
+  flex-wrap: nowrap;
+  gap: 1px;
+  padding: 3px;
+  overflow-x: auto;
+}
+
+.wb-evidence-track button {
+  flex: 1 0 0;
+  min-width: 4px;
+  padding: 0;
+  height: 22px;
+  background: var(--accent-soft);
+  border: 0;
+  border-radius: 2px;
+}
+.wb-evidence-track button:nth-child(2n) { background: var(--surface-tint); }
+.wb-evidence-track button:enabled:hover { background: var(--accent-border); }
+.wb-evidence-track button[aria-pressed="true"] { background: var(--accent); }
+
+.wb-evidence-frames {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(85px, 100%), 1fr));
+  gap: 6px;
+  margin-block: 4px;
+}
+.wb-evidence-frames > * {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+}
+.wb-evidence-frames > button:hover { border-color: var(--accent-border); }
+.wb-evidence-frames img {
+  display: block;
+  width: 100%;
+  height: 126px;
+  object-fit: contain;
+  background: var(--graphite);
+}
+.wb-evidence-notes > div { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: 6px; margin-top: 6px; }
+.wb-evidence-notes dt { color: var(--muted); }
+.wb-evidence-notes dd { white-space: pre-wrap; }
+.wb-evidence-speech ol { max-height: 13rem; overflow-y: auto; list-style: none; padding: 0; }
+.wb-evidence-speech li { display: flex; gap: 6px 14px; flex-wrap: wrap; padding: 4px 0; }
+.wb-evidence-speech .wb-mono { color: var(--muted); font-size: 12px; }
+.wb-evidence summary, .wb-direction summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.wb-evidence details[open] > *, .wb-direction details[open] > * { margin-block: 7px; }
+.wb-evidence, .wb-direction, .wb-style-review { overflow-wrap: anywhere; font-size: 13px; }
+.wb-direction, .wb-style-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  flex-shrink: 0;
+  min-width: 0;
+}
+.wb-direction small, .wb-style-review small { color: var(--muted); font-size: 12px; }
+.wb-illustration {
+  background: var(--surface-alt);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+}
+.wb-illustration img {
+  display: block;
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+}
+.wb-illustration img.wb-illustration-guide { max-height: 96px; }
+.wb-direction-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); gap: 10px; }
+.wb-camera-grid {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.wb-direction .ant-input-number { width: 100%; min-width: 0; }
+.wb-style-review { gap: 5px; font-size: 12px; }
+.wb-style-review[data-status="ready"] { background: var(--success-soft); border-color: var(--success-border); }
+.wb-style-review[data-status="review"], .wb-direction-gap {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
+}
+.wb-direction-gap { padding: 8px 10px; border-radius: var(--radius-sm); }
+.wb-style-review[data-status="blocked"] { border-color: var(--rust-border); }
+.wb-style-issues { max-height: 12em; overflow-y: auto; }
+.wb-style-issues > div { padding-block: 4px; }
+.wb-style-issues > div[data-level="block"] { color: var(--rust); }
+.wb-style-issues button.text-button { margin-right: 6px; padding: 0; min-height: 0; font-size: inherit; }
+.wb-artwork { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; text-align: left; }
+.wb-artwork summary { cursor: pointer; font-weight: 600; }
+.wb-artwork[open] summary { margin-bottom: 8px; }
+.wb-artwork p { margin: 6px 0; }

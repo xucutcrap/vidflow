@@ -1,0 +1,193 @@
+/* Unified Settings Modal */
+.wb-settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-top: 4px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  border: 1px solid var(--edge-soft);
+}
+
+.wb-settings-tab {
+  appearance: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.wb-settings-tab:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.wb-settings-tab.is-active {
+  background: var(--surface);
+  border-color: var(--edge-soft);
+  color: var(--accent);
+  font-weight: 650;
+  box-shadow: 0 1px 2px rgba(25, 38, 50, 0.08);
+}
+
+.wb-settings-dirty-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--amber-strong);
+  flex: none;
+}
+
+.wb-settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.wb-settings-row-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.wb-voice-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wb-config-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--surface-tint);
+  color: var(--muted);
+}
+
+.wb-config-pill.is-ready {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.model-settings-body {
+  flex: 1;
+  overflow-y: auto;
+  max-height: min(64vh, 620px);
+  padding: 14px 2px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.model-voice-settings,
+.model-text-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.model-settings-intro {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.model-settings-notice {
+  font-size: 12.5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 7px 10px;
+  border-radius: 7px;
+}
+
+.model-settings-error {
+  font-size: 12.5px;
+  color: var(--rust);
+  background: var(--rust-soft);
+  padding: 7px 10px;
+  border-radius: 7px;
+}
+
+.model-list-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge-soft);
+}
+
+.model-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.model-list-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.model-list-title-group h3 {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.model-list-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.model-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.model-list-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--edge-soft);
+  background: var(--surface-alt);
+}
+
+.model-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.model-option:hover {
+  background: var(--surface);
+}

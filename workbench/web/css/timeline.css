@@ -1,0 +1,741 @@
+/* ============================================================================
+   Stage 5: Full-Film Review (Dark Graphite Monitor + Timeline Deck)
+   ============================================================================ */
+.wb-review-shell {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.wb-review-main {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr) 348px;
+  overflow: hidden;
+}
+
+/* Left Shot List with Real Thumbnails */
+.wb-review-shots {
+  padding: 12px;
+  gap: 10px;
+}
+
+.wb-shot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wb-shot-card {
+  appearance: none;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 9px;
+  padding: 6px;
+  border-radius: 7px;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  text-align: left;
+  align-items: center;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.wb-shot-card:hover {
+  border-color: var(--accent-border);
+}
+
+.wb-shot-card.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.wb-shot-thumb {
+  position: relative;
+  width: 56px;
+  aspect-ratio: 9 / 16;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--graphite);
+  flex: none;
+}
+
+.wb-shot-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wb-shot-tc {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(22, 24, 26, 0.82);
+  color: #fff;
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+
+.wb-key-tag {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--amber);
+  color: #16181a;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.wb-shot-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wb-shot-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wb-shot-dur {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wb-shot-card-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.wb-shot-card-meta {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dark Graphite Monitor Column */
+.wb-monitor-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--graphite);
+  color: var(--graphite-text);
+  overflow: hidden;
+}
+
+.wb-monitor-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--graphite-panel);
+  border-bottom: 1px solid var(--graphite-border);
+  font-size: 12px;
+}
+
+.wb-monitor-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wb-badge-dark {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--graphite-elevated);
+  border: 1px solid var(--graphite-border);
+  color: var(--graphite-text);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.wb-badge-dark.is-done {
+  background: color-mix(in srgb, var(--success) 34%, var(--graphite));
+  border-color: var(--success);
+  color: var(--success-soft);
+}
+
+.wb-monitor-shot-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--graphite-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-monitor-tc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--graphite-text);
+  white-space: nowrap;
+  flex: none;
+}
+
+.wb-tc-sep {
+  color: var(--graphite-muted);
+}
+
+.wb-tc-frame {
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--graphite-border);
+  font-size: 11px;
+  color: var(--graphite-muted);
+}
+
+.wb-monitor-well {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 18px;
+  overflow: hidden;
+  background: radial-gradient(circle at center, var(--graphite-panel), var(--graphite));
+}
+
+.wb-monitor-frame {
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+  position: relative;
+  background: #000;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.wb-monitor-caption-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--graphite-panel);
+  border-top: 1px solid var(--graphite-border);
+  min-height: 36px;
+}
+
+.wb-caption-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--graphite-elevated);
+  color: var(--amber);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.wb-caption-text {
+  font-size: 13px;
+  color: #f1f5f7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Right Inspector */
+.wb-review-inspector {
+  gap: 14px;
+}
+
+.wb-inspector-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--edge-soft);
+}
+
+.wb-inspector-section:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.wb-inspector-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wb-inspector-heading {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.wb-inspector-takeaway {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.wb-spoken-box {
+  padding: 9px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--edge-soft);
+  background: var(--surface-alt);
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.wb-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wb-kv-list p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.wb-beat-jump-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wb-beat-jump {
+  appearance: none;
+  cursor: pointer;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--edge-soft);
+  background: var(--surface-alt);
+  text-align: left;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.wb-beat-jump:hover {
+  border-color: var(--accent-border);
+  background: var(--surface);
+}
+
+.wb-beat-jump.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.wb-beat-tc {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.wb-beat-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wb-beat-copy strong {
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.wb-beat-copy small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.wb-revision-box {
+  gap: 8px;
+}
+
+.wb-scope-note {
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--amber-border);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.wb-export-summary {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-border);
+  background: var(--surface-alt);
+  gap: 10px;
+}
+
+.wb-fact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.wb-fact-grid dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wb-fact-grid dd {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.wb-audio-distinction {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.wb-inspector-secondary {
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--surface-alt);
+  padding: 8px 10px;
+}
+
+.wb-inspector-secondary summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.wb-secondary-body {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wb-secondary-warn {
+  font-size: 12px;
+  color: var(--amber-text);
+  line-height: 1.5;
+}
+
+.wb-secondary-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wb-secondary-buttons .secondary {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.wb-secondary-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--edge-soft);
+}
+
+/* ============================================================================
+   Dark Timeline Deck & Amber Playhead
+   ============================================================================ */
+.wb-timeline-deck {
+  flex: none;
+  background: var(--graphite-panel);
+  color: var(--graphite-text);
+  border-top: 1px solid var(--graphite-border);
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+}
+
+.wb-transport-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--graphite-border);
+  background: var(--graphite);
+  flex-wrap: wrap;
+}
+
+.wb-transport-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.wb-tbtn {
+  appearance: none;
+  cursor: pointer;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid var(--graphite-border);
+  background: var(--graphite-elevated);
+  color: var(--graphite-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wb-tbtn:hover:not(:disabled) {
+  background: var(--graphite-hover);
+  border-color: #4a5159;
+}
+
+.wb-tbtn-primary {
+  background: var(--accent);
+  border-color: var(--accent-border);
+  color: #fff;
+  min-width: 60px;
+}
+
+.wb-tbtn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.wb-tbtn.is-active {
+  background: rgba(230, 157, 53, 0.2);
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.wb-transport-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--graphite-text);
+}
+
+.wb-timeline-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 14px 10px;
+}
+
+.wb-timeline-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 600px;
+}
+
+.wb-track-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+}
+
+.wb-track-label {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--graphite-muted);
+  white-space: nowrap;
+}
+
+.wb-track-lane {
+  position: relative;
+  border-radius: 5px;
+  background: var(--graphite);
+  border: 1px solid var(--graphite-border);
+  overflow: visible;
+}
+
+.wb-ruler-lane {
+  height: 24px;
+  cursor: ew-resize;
+  background: var(--graphite-panel);
+  border-color: transparent;
+  border-bottom: 1px solid var(--graphite-border);
+  border-radius: 0;
+  touch-action: none;
+}
+
+.wb-ruler-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.wb-ruler-tick i {
+  width: 1px;
+  height: 6px;
+  background: #555c65;
+}
+
+.wb-ruler-tick em {
+  font-style: normal;
+  font-size: 10px;
+  color: var(--graphite-muted);
+  margin-top: 1px;
+}
+
+.wb-shot-lane {
+  height: 36px;
+}
+
+.wb-caption-lane {
+  height: 28px;
+}
+
+.wb-track-clip {
+  appearance: none;
+  cursor: pointer;
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--graphite-border);
+  background: var(--graphite-elevated);
+  color: var(--graphite-text);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.wb-track-clip:hover {
+  background: var(--graphite-hover);
+  border-color: var(--accent-border);
+}
+
+.wb-track-clip.is-key {
+  border-color: rgba(230, 157, 53, 0.7);
+}
+
+.wb-track-clip.is-active {
+  background: var(--accent);
+  border-color: var(--accent-border);
+  color: #fff;
+  z-index: 2;
+}
+
+.wb-caption-clip {
+  appearance: none;
+  cursor: pointer;
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid #363b42;
+  background: var(--graphite-elevated);
+  color: #c9ccd1;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.wb-caption-clip:hover {
+  background: var(--graphite-hover);
+  color: #fff;
+}
+
+.wb-caption-clip.is-active {
+  background: rgba(230, 157, 53, 0.28);
+  border-color: var(--amber);
+  color: #fff;
+  z-index: 2;
+}
+
+/* Amber Hairline Playhead */
+.wb-playhead-cap {
+  position: absolute;
+  top: 2px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--amber);
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.wb-playhead-cap::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 10px;
+  background: var(--amber);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.wb-playhead-line {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 1.5px;
+  background: var(--amber);
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 6;
+  box-shadow: 0 0 6px rgba(230, 157, 53, 0.55);
+}
+
+.wb-review-shell[data-scrubbing="true"] .wb-playhead-line {
+  width: 2px;
+}

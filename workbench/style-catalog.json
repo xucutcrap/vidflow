@@ -1,0 +1,388 @@
+{
+  "skill": {
+    "id": "huashu-art-motion",
+    "label": "花叔艺术动画",
+    "version": "1.3.1"
+  },
+  "defaultStyleId": "16_2026",
+  "styles": [
+    {
+      "id": "16_2026",
+      "name": "当代扁平插画",
+      "category": "material",
+      "technique": "颗粒点彩密度函数、无描边色块",
+      "motion": "角色表演（跳/拍杯/碎裂/惊呼/签名）、阻尼二次动作"
+    },
+    {
+      "id": "01_cave",
+      "name": "洞穴岩画",
+      "category": "period",
+      "technique": "噪声浮雕岩壁＋炭点毛边＋赭石吃进岩面",
+      "motion": "动物两姿态交替奔跑、火光摇曳、余烬"
+    },
+    {
+      "id": "02_egypt",
+      "name": "埃及墓室壁画",
+      "category": "period",
+      "technique": "侧脸正面眼程式、平涂细勾线、24 个手写象形字",
+      "motion": "圣甲虫推日、阿顿光线小手开合、象形字逐笔重写"
+    },
+    {
+      "id": "03_greek",
+      "name": "阿提卡黑绘",
+      "category": "period",
+      "technique": "黑剪影＋陶土色刻线＋紫红带白点",
+      "motion": "回纹带反向滚动、船起伏海豚跃、里拉琴摆"
+    },
+    {
+      "id": "04_roman",
+      "name": "庞贝马赛克",
+      "category": "material",
+      "technique": "距离场沿轮廓排石块、加权 L∞ Voronoi 灰浆、布局一次算颜色每帧流过",
+      "motion": "波浪纹边框顺时针流、维苏威冒烟溅火星"
+    },
+    {
+      "id": "05_gothic",
+      "name": "哥特泥金手抄本",
+      "category": "period",
+      "technique": "逐像素金箔（拉丝＋压花错 1px 亮线）、金色度遮罩高光",
+      "motion": "金箔斜向高光扫过、藤蔓摇、蜗牛爬、老鼠跑"
+    },
+    {
+      "id": "06_renaissance",
+      "name": "文艺复兴晕涂",
+      "category": "period",
+      "technique": "整层轻模糊＋高不透明清晰层、龟裂纹/画布纹/黄釉",
+      "motion": "达芬奇扑翼机飞过、河面碎光、浮尘"
+    },
+    {
+      "id": "08_impressionism",
+      "name": "印象派",
+      "category": "material",
+      "technique": "区域粉彩色板短笔触（位置固定）、窗景细笔",
+      "motion": "光斑漂移明灭、罂粟摇、云走、丝带飘"
+    },
+    {
+      "id": "09_postimp",
+      "name": "梵高",
+      "category": "material",
+      "technique": "流场笔触三遍（墙竖长/地透视/其余）＋区域色板＋描边；道具层；visibleLines 补线",
+      "motion": "星空漩涡、灯晕环外扩、方向场火苗般摇曳、漩涡猫"
+    },
+    {
+      "id": "10_nouveau",
+      "name": "慕夏新艺术",
+      "category": "period",
+      "technique": "可变线宽路径（外粗内细）、剪影错位垫底",
+      "motion": "太阳升起、光环转、花摇、S 形热气、卷发波"
+    },
+    {
+      "id": "11_cubism",
+      "name": "分析立体主义",
+      "category": "material",
+      "technique": "半透明渐变面叠空间、切面器（三角不裁剪）、毕加索式双视角脸",
+      "motion": "CAFÉ 字母跳换、窗格碎面滑、报纸颤"
+    },
+    {
+      "id": "12_bauhaus",
+      "name": "包豪斯",
+      "category": "material",
+      "technique": "纯几何构成、施莱默人偶关节盘",
+      "motion": "指针杆转陡、蒙德里安格换色、猫拨球"
+    },
+    {
+      "id": "13_pop",
+      "name": "利希滕斯坦波普",
+      "category": "material",
+      "technique": "本戴点 createPattern、粗黑描边",
+      "motion": "沃霍尔四格换色、思考点闪、猫扭臀、拟声框抖"
+    },
+    {
+      "id": "14_8bit",
+      "name": "8-bit 像素",
+      "category": "material",
+      "technique": "240×135 逐像素、14 色板、部件 1px 黑边",
+      "motion": "尾巴、HUD 心闪、问号块顶金币（15–30fps 步进）"
+    },
+    {
+      "id": "15_raytrace",
+      "name": "早期光追 CGI",
+      "category": "material",
+      "technique": "统一塑料着色、逐像素棋盘倒影、铬球环境映射",
+      "motion": "紫环旋转、镜头光晕、猫眼绿光"
+    },
+    {
+      "id": "17_ink",
+      "name": "中国水墨写意",
+      "category": "material",
+      "technique": "毛笔笔锋飞白、墨晕 blur 洇开、留白、钤印",
+      "motion": "开场笔触自己写出、墨晕扩散、虾须动"
+    },
+    {
+      "id": "18_klimt",
+      "name": "克里姆特金色时期",
+      "category": "period",
+      "technique": "复用哥特金箔、螺旋/眼形纹样、写实脸配平面金袍",
+      "motion": "袍上眼形纹轮流眨、金屑飘"
+    },
+    {
+      "id": "19_munch",
+      "name": "蒙克表现主义",
+      "category": "period",
+      "technique": "长弯流线笔（沿流场走 20–30 步）、按行正弦 warp 整个世界",
+      "motion": "整幅画扭动、血色天空流"
+    },
+    {
+      "id": "20_dunhuang",
+      "name": "敦煌壁画",
+      "category": "period",
+      "technique": "土红底矿物色、剥落斑（只在背景）、saturation 褪色",
+      "motion": "飞天飘带、天花飘、灯焰"
+    },
+    {
+      "id": "21_kusama",
+      "name": "草间弥生波点",
+      "category": "period",
+      "technique": "手绘不规则圆、六角网格按真实周期取模",
+      "motion": "波点从猫处一圈圈胀缩、南瓜、无限镜屋"
+    },
+    {
+      "id": "22_constructivism",
+      "name": "俄国构成主义",
+      "category": "material",
+      "technique": "灰度照片网点（可变点径 45°）、红楔黑圆、路径画西里尔方块字",
+      "motion": "标语逐字盖章再波浪跳"
+    },
+    {
+      "id": "23_dali",
+      "name": "达利超现实",
+      "category": "period",
+      "technique": "软钟变形、长影子剪切仿射",
+      "motion": "钟往下流、长腿象走、蚂蚁绕表、影子变长"
+    },
+    {
+      "id": "24_hopper",
+      "name": "霍珀美国现实主义",
+      "category": "period",
+      "technique": "双版本光影裁切（亮版/暗版按光块 clip）、硬边光斑",
+      "motion": "光斑缓移扫过脸、墙上人影同步喝茶"
+    },
+    {
+      "id": "25_ghibli",
+      "name": "吉卜力水彩背景",
+      "category": "material",
+      "technique": "水彩洗染（透明叠色＋水痕边）、赛璐璐月牙影",
+      "motion": "纱帘被风鼓起、草叶成片摆、树影光斑"
+    },
+    {
+      "id": "26_vaporwave",
+      "name": "蒸汽波/赛博霓虹",
+      "category": "material",
+      "technique": "霓虹双色辉光、透视网格、VHS 通道分离后期、路径画灯管假名",
+      "motion": "落日横条上移、网格前滚、招牌闪、跟踪噪声带"
+    },
+    {
+      "id": "27_kirby",
+      "name": "漫威 Kirby 银河时代",
+      "category": "period",
+      "technique": "四色网点、套色错位、黑块阴影羽化排线、krackle 能量点",
+      "motion": "拟声大字、分格猫眼特写、能量点"
+    },
+    {
+      "id": "28_monet",
+      "name": "莫奈睡莲与日本桥",
+      "category": "period",
+      "technique": "短笔触水面倒影、光在水面颤动",
+      "motion": "睡莲漂、柳影晃、涟漪扩散"
+    },
+    {
+      "id": "29_seurat",
+      "name": "修拉点彩",
+      "category": "material",
+      "technique": "视觉混色：21 色纯色板按比例并置、补色点、等大点",
+      "motion": "光渗、点在呼吸"
+    },
+    {
+      "id": "30_matisse",
+      "name": "马蒂斯剪纸",
+      "category": "material",
+      "technique": "剪刀边不规则、钉纸投影、饱和平涂",
+      "motion": "纸片飘动、海藻摆"
+    },
+    {
+      "id": "31_haring",
+      "name": "凯斯·哈林",
+      "category": "period",
+      "technique": "粗黑等宽线、放射动作线",
+      "motion": "小人按 8fps 硬切跳舞、一切跟 BPM 弹跳"
+    },
+    {
+      "id": "32_rembrandt",
+      "name": "伦勃朗明暗",
+      "category": "material",
+      "technique": "光照图整幅相乘、窗光＋烛光",
+      "motion": "光柱浮尘、云影让窗光明暗"
+    },
+    {
+      "id": "33_rubberhose",
+      "name": "1930 橡皮管卡通",
+      "category": "period",
+      "technique": "派切眼、面条臂、白手套、12fps 步进、胶片划痕闪烁",
+      "motion": "一切按节拍弹跳"
+    },
+    {
+      "id": "34_shadowpuppet",
+      "name": "中国皮影",
+      "category": "period",
+      "technique": "半透明牛皮镂空、铆钉关节、10fps 步进、幕后油灯",
+      "motion": "杆子操控僵直关节、手腕甩"
+    },
+    {
+      "id": "35_shinkai",
+      "name": "新海诚光影",
+      "category": "material",
+      "technique": "积雨云、丁达尔光柱、赛璐珞硬阴影带、光晕",
+      "motion": "光粒飘、云移"
+    },
+    {
+      "id": "36_picasso_blue",
+      "name": "毕加索蓝色时期",
+      "category": "period",
+      "technique": "单色蓝调、宽笔触、普鲁士蓝粗轮廓、人体拉长",
+      "motion": "缓慢呼吸"
+    },
+    {
+      "id": "37_rick_morty",
+      "name": "Rick & Morty",
+      "category": "period",
+      "technique": "SVG圆角深灰细描边、平涂、背景斑驳",
+      "motion": "端杯、眨眼、目光、摆尾"
+    },
+    {
+      "id": "38_giotto",
+      "name": "乔托",
+      "category": "research",
+      "technique": "体块与叙事关系",
+      "motion": "通过群体姿态和视线变化组织叙事节奏"
+    },
+    {
+      "id": "39_piero",
+      "name": "皮耶罗",
+      "category": "research",
+      "technique": "几何秩序与清明体积",
+      "motion": "让光影和视线沿几何结构推进"
+    },
+    {
+      "id": "40_raphael",
+      "name": "拉斐尔",
+      "category": "research",
+      "technique": "和谐组织与自然联系",
+      "motion": "用手势、目光和人物间距引导注意力"
+    },
+    {
+      "id": "41_michelangelo",
+      "name": "米开朗基罗",
+      "category": "research",
+      "technique": "雕塑性与姿态张力",
+      "motion": "用转身、倾斜和伸展表现人体张力"
+    },
+    {
+      "id": "42_guardi",
+      "name": "瓜尔迪",
+      "category": "research",
+      "technique": "空气、碎光与松动边缘",
+      "motion": "用水面碎光与船只漂移表现空气感"
+    },
+    {
+      "id": "43_lorenzetti",
+      "name": "安布罗焦·洛伦采蒂",
+      "category": "research",
+      "technique": "可阅读的社会空间",
+      "motion": "用街道上的人物和活动表现空间关联"
+    },
+    {
+      "id": "44_cortona",
+      "name": "彼得罗·达·科尔托纳",
+      "category": "research",
+      "technique": "巴洛克体量与流动群组",
+      "motion": "让群组的姿势沿对角线展开"
+    },
+    {
+      "id": "45_renoir",
+      "name": "雷诺阿",
+      "category": "research",
+      "technique": "暖冷交织与有温度的人物",
+      "motion": "让人物和光斑随场景缓慢变化"
+    },
+    {
+      "id": "46_pissarro",
+      "name": "毕沙罗",
+      "category": "research",
+      "technique": "生活流动与环境中的人物",
+      "motion": "让街道行进与环境变化共同推进"
+    },
+    {
+      "id": "47_sisley",
+      "name": "西斯莱",
+      "category": "research",
+      "technique": "空气、天气与连贯风景",
+      "motion": "让光、云和天气变化贯穿风景"
+    },
+    {
+      "id": "48_gauguin",
+      "name": "高更",
+      "category": "research",
+      "technique": "平面、轮廓与象征色",
+      "motion": "以平面色块层次和轮廓变化推动画面"
+    },
+    {
+      "id": "49_chagall",
+      "name": "夏加尔",
+      "category": "research",
+      "technique": "记忆空间与情感色彩",
+      "motion": "用漂浮和错位过渡表现记忆空间"
+    },
+    {
+      "id": "50_ma_yuan",
+      "name": "马远",
+      "category": "research",
+      "technique": "偏置重心、留白与精练笔墨",
+      "motion": "用水纹与枝叶的微动衬托留白"
+    },
+    {
+      "id": "51_persian_miniature",
+      "name": "波斯细密画",
+      "category": "research",
+      "technique": "层叠空间与精密叙事",
+      "motion": "让视线在多层空间和局部动作之间移动"
+    },
+    {
+      "id": "52_south_park",
+      "name": "南方公园",
+      "category": "research",
+      "technique": "数字剪纸与有限表演",
+      "motion": "以纸片关节、换姿势与有限表演为主"
+    },
+    {
+      "id": "53_pixar",
+      "name": "皮克斯",
+      "category": "research",
+      "technique": "形体、材质与表演的风格家族",
+      "motion": "围绕主动作安排重心变化与反应"
+    },
+    {
+      "id": "54_ghibli_lab",
+      "name": "吉卜力视觉与表演研究",
+      "category": "research",
+      "technique": "用环境细节、自然用光与人物剪影组织可居住的空间",
+      "motion": "用日常动作串起表演，物件和环境随风、重力和接触产生微动"
+    },
+    {
+      "id": "55_dunhuang",
+      "name": "敦煌壁画（北朝）",
+      "category": "research",
+      "technique": "干泥壁上的矿物色与横飞的线",
+      "motion": "用飘带与线条走向带动主体动势"
+    }
+  ]
+}
