@@ -16,10 +16,9 @@ import time
 from uuid import uuid4
 from urllib.parse import urlsplit
 
-from . import collage, usage, direction, illustrations
+from . import collage, usage, direction
 from .commercial import VERSION as CINEMA_VERSION, narration_slice
 from .contracts import can_resume, article_url, normalize, x_post_url, pasted_article, validate_draft, validate_script, validate_storyboard
-from .cover_design import cover_inputs, generate_cover, image_connection
 from .styles import resolve_style, video_preset_snapshot
 from .picture_cache import ReviewRenderer
 from .production import DEFAULT_SCRIPT_PROMPT, LEGACY_SCRIPT_PROMPT, ModelTimeout, Production
@@ -29,10 +28,9 @@ from .model_provider import DEFAULT_SHOT_CONCURRENCY
 from .evidence import ASSET_FILE, MAX_ASSETS, MAX_UPLOAD, ingest
 from . import host_effects, recording
 from .host_timeline import HOST_FRAMING_VERSION, compile_live, remap_host_beats, review_layout
-from .publication import COVER_FORMATS, cover_status, format_cover, video_details
 from .reference_analyzer import compact_profile_summary, rebuild_reference_evidence
 from .narration_rewrite import source_segments
-from .replica import apply_layouts, checkpoint_path, compile_reference, fit_overlapping_text, validate_visuals, visuals_current
+from .replica import apply_layouts, checkpoint_path, compile_reference, fit_overlapping_text, is_text_shadow, validate_visuals, visuals_current
 from .replica import reference_images, shot_render, upgrade_comic_profile
 from .scenarios import (ACTIVE_SCENARIOS, DEFAULT_SCENARIO, EXPLAINER_ART, EXPLAINER_CINEMA_VERSION, LIVE_HOST,
                         REFERENCE_REPLICA, get_scenario, mount_cinema, recommend_sample,
@@ -141,11 +139,15 @@ class Jobs:
         self.running_processes = {}
         self.thumbnail_lock = RLock()
         self.framing_lock = RLock()
-        self.cover_generations = set()
-        self.illustrating = set()
         queued = []
         for job in self.store.iter_jobs(recovering=True):
             self.ledger.safe(self.ledger.import_history, job)
+            if job["stage"] == "storyboard" and job.get("storyboardPhase") == "art_generating":
+                job.pop("artwork", None)
+                job.update(status="review", storyboardPhase="text_review", version=job["version"] + 1,
+                           progress=None, progressText=None, stageStartedAt=None, finishedAt=None,
+                           cancelRequested=False, pauseRequested=False, error=None, produceAll=False)
+                self.save(job)
             if job.get("stage") == "storyboard" and job.get("status") == "review" and not job.get("storyboardPhase"):
                 job["storyboardPhase"] = "text_setup"
                 self.save(job)
@@ -429,6 +431,9 @@ class Jobs:
             if item:
                 if name == "storyboard-text.json" and "timing" not in item and "timingError" not in item:
                     item = self.storyboard_artifact(job_id, item.get("scenes", []))
+                if key == "storyboardText" and item.get("scenes"):
+                    assets = {a["id"]: a for a in job.get("evidence", [])}
+                    item["scenes"] = direction.normalize_board(item["scenes"], assets)
                 job[key] = item
         timeline = (self._read_optional(job_id, "timeline.json")
                     if not job.get("scenario") or job["stage"] in ("preview", "final") else None)
@@ -705,76 +710,14 @@ class Jobs:
             raise FileNotFoundError
         return self.folder(job_id) / "evidence" / filename
 
-    def design_cover(self, job_id, data):
-        folder = self.folder(job_id)
-        video = folder / "final.mp4"
-        with self.lock:
-            job = self.read(job_id)
-            if job["status"] != "completed" or job["version"] != data.get("version"):
-                raise Conflict("请在当前版本的成片交付页生成封面。")
-            if job_id in self.cover_generations:
-                raise Conflict("该任务的封面正在生成，请稍候。")
-            video_revision = video.stat().st_mtime_ns
-            style = data.get("format")
-            if style is None:
-                video_info = video_details(video, video_revision)
-                style = "portrait" if video_info["height"] > video_info["width"] else "landscape"
-            if not isinstance(style, str) or style not in COVER_FORMATS:
-                raise ValueError("请选择抖音横版或竖版封面。")
-            inputs = cover_inputs(data, self.evidence(job_id))
-            connection = image_connection(self.model_provider)
-            if not connection[1]:
-                raise ValueError("请在模型设置中保存支持图像编辑的网关密钥，或配置独立图像服务。")
-            self.cover_generations.add(job_id)
-        try:
-            with tempfile.TemporaryDirectory(prefix="cover-", dir=self.root) as work:
-                with self.ledger.bind(job_id, "cover"), usage.track("定制封面", cause="redo" if format_cover(folder, style).exists() else "first"):
-                    generated = generate_cover(folder, job, Path(work), inputs, connection, style)
-                with self.lock:
-                    current = self.read(job_id)
-                    if (current["status"] != "completed" or current["version"] != job["version"]
-                            or video.stat().st_mtime_ns != video_revision):
-                        raise Conflict("成片已更新，请在最新版本重新生成封面。")
-                    generated.replace(format_cover(folder, style))
-                    return cover_status(folder)
-        finally:
-            with self.lock:
-                self.cover_generations.discard(job_id)
-
-    def generate_illustration(self, job_id, data):
-        index = data.get("sceneIndex")
-        with self.lock:
-            job = self.read(job_id)
-            if (data.get("version") != job["version"] or job_id in self.illustrating
-                    or (job["stage"], job["status"], job.get("storyboardPhase")) != ("storyboard", "review", "text_review")):
-                raise Conflict("请在当前版本的分镜编辑页生成插画，并等待上一张插画完成。")
-            profile = self._read_optional(job_id, "reference-style.json")
-            if not direction.is_v3(profile) or type(index) is not int or index < 0:
-                raise ValueError("请先选择有分段依据的有效镜头。")
-            connection = image_connection(self.model_provider)
-            if not connection[1] or (data.get("host"), data.get("model")) != (urlsplit(connection[0]).netloc, connection[2]):
-                raise Conflict("图像服务未配置或已变更，请重新核对。")
-            self.illustrating.add(job_id)
-        try:
-            with self.ledger.bind(job_id, "storyboard", phase="illustration"), usage.track("插画制作", shot=index+1):
-                with tempfile.TemporaryDirectory(prefix="illustration-", dir=self.root) as temp:
-                    image, name = illustrations.make_illustration(self.root.parent, self.folder(job_id), Path(temp),
-                            profile, data, self.evidence(job_id), connection, job.get("productionMode") == "live_host")
-                return self.upload_evidence(job_id, job["version"], name, io.BytesIO(image), len(image),
-                                            generated={"generated": True, "sceneIndex": index,
-                                                       "revision": profile["evidence"]["revision"], "model": connection[2]})
-        finally:
-            with self.lock:
-                self.illustrating.discard(job_id)
-
-    def upload_evidence(self, job_id, version, filename, stream, length, *, generated=None):
+    def upload_evidence(self, job_id, version, filename, stream, length):
         def check(job):
             if (job["version"] != version or not job.get("scenario") or
                     (job["stage"], job["status"]) != ("storyboard", "review") or
                     job.get("storyboardPhase") not in ("text_setup", "text_review")):
                 raise Conflict("请在当前任务的分镜编辑步骤上传素材。")
             assets = self._read_optional(job_id, "evidence.json") or {}
-            if not generated and sum(not a.get("generated") for a in assets.values()) >= MAX_ASSETS:
+            if sum(not a.get("generated") for a in assets.values()) >= MAX_ASSETS:
                 raise ValueError(f"每个任务最多上传 {MAX_ASSETS} 份素材。")
             return assets
 
@@ -794,8 +737,6 @@ class Jobs:
                     file.write(chunk)
                     remaining -= len(chunk)
             asset = ingest(source, temp, asset_id, filename)
-            if generated:
-                asset.update(generated)
             with self.lock:
                 assets = check(self.read(job_id))
                 folder = self.folder(job_id)
@@ -886,6 +827,7 @@ class Jobs:
             model = self.model_provider.resolve_choice(None, "high")
             job.update(modelId=model["id"], reasoningEffort=model["effort"],
                        modelBaseUrl=model["baseUrl"], modelApi=model["api"])
+        job.pop("referenceDetail", None)
         job.update(status="queued", version=job["version"] + 1, error=None, progress=None, progressText=None,
                    stageStartedAt=None, cancelRequested=False, pauseRequested=False, finishedAt=None, queuedAt=stamp)
         self.save(job)
@@ -1196,15 +1138,7 @@ class Jobs:
                        feedback="", pendingScene=None, savedShots=None)
             return self._enqueue(job)
         if (job["stage"], job["status"]) == ("storyboard", "review"):
-            if action in ("generate_artwork", "approve_storyboard_text") and phase == "text_review":
-                if job_id in self.illustrating:
-                    raise Conflict("请等待本镜插画完成。")
-                if action == "generate_artwork":
-                    profile = self._read_optional(job_id, "reference-style.json")
-                    if not direction.is_v3(profile):
-                        raise ValueError("批量插画需要逐镜分镜计划。")
-                    consent = data.get("artwork")
-                    illustrations.check_service(consent, image_connection(self.model_provider))
+            if action == "approve_storyboard_text" and phase == "text_review":
                 timeline = self._explainer_timeline(job, data.get("scenes"), data.get("hostEvents"), ready=True)
                 scenes = timeline["scenes"]
                 artifact = {"scenes": scenes, "recommended": recommend_sample(scenes),
@@ -1216,18 +1150,18 @@ class Jobs:
                 self.write_artifact(self.folder(job_id), "storyboard-text.json", artifact)
                 (self.folder(job_id) / "key-sample.json").unlink(missing_ok=True)
                 job.pop("shotBatch", None)
-                if action == "generate_artwork":
-                    job.update(storyboardPhase="art_generating", artwork={k: consent[k] for k in
-                               ("host", "model", "baseUrl", "limit")}, feedback="")
+                if data.get("produceAll") is True:
+                    job.update(storyboardPhase="sample_generating", sampleScene=artifact["recommended"],
+                               shotRevision=uuid4().hex, produceAll=True, feedback="", savedShots=None)
                     return self._enqueue(job)
-                job.update(storyboardPhase="key_setup", version=job["version"] + 1, feedback="")
+                job.update(storyboardPhase="key_setup", version=job["version"] + 1, feedback="", produceAll=False)
                 return self.save(job)
             if action == "generate_key_sample" and phase in ("key_setup", "sample_review"):
                 record = self._read_optional(job_id, "storyboard-text.json") or {}
                 index = data.get("sceneIndex", record.get("recommended"))
                 if type(index) is not int or not 0 <= index < len(record.get("scenes", [])):
                     raise ValueError("请选择一个有效的关键镜头。")
-                job.update(storyboardPhase="sample_generating", sampleScene=index, shotRevision=uuid4().hex)
+                job.update(storyboardPhase="sample_generating", sampleScene=index, shotRevision=uuid4().hex, produceAll=False)
                 return self._enqueue(job)
             if action == "approve_key_sample" and phase == "sample_review":
                 sample = self._read_optional(job_id, "key-sample.json")
@@ -1277,6 +1211,8 @@ class Jobs:
         with self.lock:
             job = self.read(job_id)
             action = data.get("action")
+            if action == "generate_artwork" or data.get("artwork"):
+                raise ValueError("分镜只支持 Vibe Motion。")
             job["usageCause"] = usage.action_cause(job, action)
             if data.get("version") != job["version"]:
                 if not (action in SHOT_ACTIONS
@@ -1568,7 +1504,7 @@ class Jobs:
                 job.update(storyboardPhase="complete", feedback="", pendingScene=None)
                 return self._enqueue(job)
             if (action == "return_voice" and job.get("productionMode", "ai_voice") in ("ai_voice", UPLOADED_VOICE)
-                    and stage in ("storyboard", "preview", "final") and status in ("review", "completed", "failed", "paused")):
+                    and stage in ("storyboard", "preview", "final") and status in ("review", "completed", "failed", "paused", "cancelled")):
                 if not self._has_voice(job_id):
                     raise Conflict("当前配音不可用，无法返回编辑。")
                 if job.get("productionMode") == UPLOADED_VOICE:
@@ -1587,7 +1523,7 @@ class Jobs:
                 if not same or not preview_exists:
                     job.update(voicePreview=None, voiceFull=None)
                 return self.save(job)
-            if action == "return_style" and stage in ("storyboard", "preview", "final") and status in ("review", "completed", "failed", "paused"):
+            if action == "return_style" and stage in ("storyboard", "preview", "final") and status in ("review", "completed", "failed", "paused", "cancelled"):
                 if not self._has_voice(job_id):
                     raise Conflict("当前配音不可用，请返回配音步骤重新生成。")
                 batch = job.get("shotBatch")
@@ -1600,6 +1536,7 @@ class Jobs:
                 if job.get("productionMode") == "live_host" and _has_fullscreen_host(record):
                     record = None
                 job.pop("matchStyle", None)
+                job.pop("produceAll", None)
                 job.update(stage="storyboard", status="review", version=job["version"] + 1,
                            storyboardPhase=("text_review" if scenario else "style") if record else "text_setup",
                            error=None, progress=None, stageStartedAt=None, finishedAt=None, pendingScene=None)
@@ -1672,7 +1609,7 @@ class Jobs:
     def delete(self, job_id):
         with self.lock:
             job = self.read(job_id)
-            if job["status"] in ("running", "queued") or job_id in self.cover_generations or job_id in self.illustrating:
+            if job["status"] in ("running", "queued"):
                 raise Conflict("任务暂停或结束后才能删除。")
             folder = self.folder(job_id)
             if self.review_renderer and self.review_renderer.folder == folder:
@@ -1787,6 +1724,15 @@ class Jobs:
                     record = self._shot_record(job_id, index, item["preview"])
                     if record:
                         shots[index] = record["scene"]
+                        # Recheck stale shadow warnings in the full audit without
+                        # shrinking or regenerating the saved artwork on resume.
+                        issues = (item.get("request") or {}).get("layoutProblems")
+                        if item.get("autoRepair") and issues and all(
+                                issue["problem"] == "文字重叠" and is_text_shadow(
+                                    shots[index].get("replicaVisuals"), issue.get("beat"), issue.get("parts", []))
+                                for issue in issues):
+                            item.pop("request")
+                            item.pop("autoRepair")
                         continue
                     item.pop("preview")
                 if scene.get(visual_field) or scene["shotType"] == "evidence":
@@ -2438,7 +2384,7 @@ class Jobs:
                     portrait = (1080, 1920) if live else None
                     # Upgrade the old paper preset on explicit regeneration only.
                     # Keep already approved samples reproducible during export.
-                    if (phase in ("text_generating", "sample_generating") and not job.get("matchStyle")
+                    if (phase == "text_generating" and not job.get("matchStyle")
                             and (ref_data or {}).get("presetId") == "lemo-vintage"
                             and ref_data != video_preset_snapshot("lemo-vintage")):
                         ref_data = video_preset_snapshot("lemo-vintage")
@@ -2459,16 +2405,17 @@ class Jobs:
                         self.append_log(job_id, f"AI 原创画风「{summary['name']}」：{summary['reason']}")
                     # A new plan can migrate old footage. Never reinterpret approved playback.
                     if phase == "text_generating" and (ref_data or {}).get("referenceId") and not direction.is_v3(ref_data):
-                        self.append_log(job_id, "正在按时间重测旧参考片，本任务将使用独立的逐镜证据。")
+                        self.append_log(job_id, "正在为本次分镜补充分析参考片的画面和剪辑节奏。")
 
                         def measured(percent, message):
                             self._check_cancel(job_id)
-                            self.update(job_id, progressText=message)
+                            self.update(job_id, progressText="正在分析参考片", referenceDetail=message)
 
                         ref_data = upgrade_reference(self.root.parent, ref_data, measured)
                         self._check_cancel(job_id)
                         write("reference-style.json", ref_data)
-                        job = self.update(job_id, referenceProfile=_style_summary(ref_data), progressText=None)
+                        job = self.update(job_id, referenceProfile=_style_summary(ref_data), progressText=None,
+                                          referenceDetail=None)
                     if phase in ("text_generating", "sample_generating"):
                         upgraded = upgrade_comic_profile(ref_data)
                         if upgraded != ref_data:
@@ -2479,10 +2426,9 @@ class Jobs:
                         ref_data or job.get("referenceProfile") or scenario.id == REFERENCE_REPLICA.id) else None
                     directed = direction.is_v3(ref_data)
                     frames = []
-                    if (replica and ref_data.get("analysisMode") == "multimodal" and
-                            (not directed or phase in ("text_generating", "scene_redo"))):
+                    if replica and ref_data.get("analysisMode") == "multimodal":
                         frames = reference_images(self.root.parent, ref_data, model_config(storyboard=True), self.model_provider)
-                        self.append_log(job_id, f"分镜绘制附带 {len(frames)} 张参考关键帧。" if frames else
+                        self.append_log(job_id, f"全片共用 {len(frames)} 张风格样帧。" if frames else
                                         "参考关键帧不可用或模型与拆解配置不同，本次仅使用文字拆解。")
                     extra_ref = {}
                     if replica and phase in ("text_generating", "scene_redo"):
@@ -2502,25 +2448,23 @@ class Jobs:
                             self._recording_metadata(job))
                     previous = self._read_optional(job_id, "storyboard-text.json") or {}
                     scenes = previous.get("scenes")
-                    if phase == "art_generating":
-                        direction.verify_scenes(scenes, ref_data, ready=True)
-                        def check_artwork():
-                            self._check_cancel(job_id)
-                            if self.read(job_id).get("pauseRequested"):
-                                raise InterruptedError
-                        illustrations.prepare_artwork(self.root.parent, folder, ref_data, scenes,
-                            self.evidence(job_id), job["artwork"], lambda: image_connection(self.model_provider),
-                            lambda message: self.update(job_id, progressText=message),
-                            check_artwork, live=live)
-                        self._explainer_timeline(job, scenes, previous.get("hostEvents"), ready=True)
-                        write("storyboard-text.json", previous)
-                        self._end_review(job_id, storyboardPhase="text_review", artwork=None)
-                        return
                     if phase == "text_generating":
                         if scenario == LIVE_HOST and _has_fullscreen_host(previous):
                             scenes = None
-                        if getattr(type(producer), "scenario_storyboard", None) is Production.scenario_storyboard:
+                        if getattr(getattr(producer, "scenario_storyboard", None), "__func__", None) is Production.scenario_storyboard:
+                            def report_chapters(done, total):
+                                if done < total:
+                                    text = f"正在为第 {done + 1} 段口播设计分镜，共 {total} 段" if total > 1 else "正在根据口播设计分镜"
+                                    self.update(job_id, progress=round((done / total) * 90) if done else None,
+                                                progressText=text)
+                                    if total > 1:
+                                        self.append_log(job_id, text + "。")
+                                else:
+                                    self.update(job_id, progress=95, progressText="正在整理全片分镜…")
+
                             extra_ref["cache_folder"] = folder
+                            extra_ref["should_stop"] = lambda: self._drawing_stopped(job_id)
+                            extra_ref["on_progress"] = report_chapters
                         scenes = producer.scenario_storyboard(
                             scenario, approved, article, self.evidence(job_id), scenes,
                             job.get("feedback", ""), model_config(storyboard=True),
@@ -2574,14 +2518,8 @@ class Jobs:
                             with (folder / "evidence" / asset["file"]).open("rb") as source:
                                 asset_hashes[k] = hashlib.file_digest(source, "sha256").hexdigest()
 
-                        def per_shot_frames(shot):
-                            return reference_images(self.root.parent, ref_data, drawing_model, self.model_provider,
-                                                    refs=shot["direction"]["references"])
-
-                        for shot in timeline["scenes"]:
-                            direction.bind_evidence(shot, ref_data, per_shot_frames(shot) if shot["shotType"] == "mechanism" else [])
-                        self.append_log(job_id, f'逐镜证据覆盖 {sum(bool(s["referenceTrace"]["images"]) for s in timeline["scenes"])}'
-                                                f' / {len(scenes)} 镜，实录原件不需要重绘。')
+                        style_guide = direction.style_guide(ref_data)
+                        frame_hashes = [hashlib.sha256(f["data"].encode()).hexdigest() for f in frames]
                     if phase == "sample_generating":
                         index = job["sampleScene"]
                     elif phase in ("scene_redo", "visual_generating") and sample:
@@ -2607,7 +2545,7 @@ class Jobs:
                         if directed:
                             stop = scenes[i+1]["offset"] if i+1 < len(scenes) else None
                             scope = {"model": drawing_model, "render": replica, "neighbors": direction.neighbors(scenes, i),
-                                     "evidence": direction.evidence_context(ref_data, shot["direction"]["references"]),
+                                     "styleGuide": style_guide, "samples": frame_hashes,
                                      "assets": {k: asset_hashes[k] for k in shot["direction"]["assetIds"]},
                                      "prompt": prompt_revision}
                             return checkpoint_path(i, shot, narration_slice(approved["narration"], shot["offset"], stop),
@@ -2634,9 +2572,7 @@ class Jobs:
                             self.append_log(job_id, f"正在制作第 {i + 1} 镜的二维画面和动作。")
                             live_options = {"portrait": portrait, "host_clearances": planned_clearances[i]} if live else {}
                             if directed:
-                                images = per_shot_frames(scene)
-                                direction.bind_evidence(scene, ref_data, images)
-                                live_options.update(style_frames=images, assets=direction.scene_assets([scene], timeline["assets"]),
+                                live_options.update(style_frames=frames, assets=direction.scene_assets([scene], timeline["assets"]),
                                                     neighbors=direction.neighbors(scenes, i))
                             elif frames:
                                 live_options["style_frames"] = frames
@@ -2873,10 +2809,19 @@ class Jobs:
                         if phase == "scene_redo":
                             write("storyboard-text.json", {**self.storyboard_artifact(job_id, scenes, host_events=host_events),
                                                            "recommended": recommend_sample(scenes)})
-                        write("key-sample.json", {"sceneIndex": index, "timeline": key_sample_timeline(timeline, index)})
-                        self.update(job_id, storyboardPhase="sample_review", pendingScene=None, feedback="")
-                        self._end_review(job_id)
-                        return
+                        sample = {"sceneIndex": index, "timeline": key_sample_timeline(timeline, index)}
+                        write("key-sample.json", sample)
+                        if phase != "sample_generating" or not job.get("produceAll"):
+                            self.update(job_id, storyboardPhase="sample_review", pendingScene=None, feedback="")
+                            self._end_review(job_id)
+                            return
+                        # The same checked key shot seeds both the manual and automatic paths.
+                        phase = "visual_generating"
+                        current_sample = True
+                        job = self.update(job_id, storyboardPhase=phase, produceAll=False, progress=0,
+                                          progressText="正在制作全片动画", shotConcurrency=self.shot_concurrency())
+                        if self._pause_boundary(job_id):
+                            return
                     if not job.get("shotBatch") or live:
                         if not current_sample:
                             raise ValueError("请按参考片重新生成关键镜头试看。")
@@ -2884,8 +2829,6 @@ class Jobs:
                         first = index - sample_project.get("sampleSceneOffset", 0)
                         for i, sample_scene in enumerate(sample_project["scenes"], first):
                             sample_visual = sample_scene.get(visual_field)
-                            if directed and sample_scene.get("referenceTrace"):
-                                timeline["scenes"][i]["referenceTrace"] = sample_scene["referenceTrace"]
                             if sample_visual:
                                 if replica:
                                     timeline["scenes"][i][visual_field] = sample_visual
@@ -3137,7 +3080,7 @@ class Jobs:
             self._finish(job_id, "cancelled", error=None)
         except Exception as error:
             if self.read(job_id).get("pauseRequested") and not self._cancelled(job_id):
-                self._finish(job_id, "paused", error=None, pauseRequested=False, progress=None)
+                self._finish(job_id, "paused", error=None, progress=None)
                 return
             if self._cancelled(job_id):
                 self._finish(job_id, "cancelled", error=None)
@@ -3180,7 +3123,8 @@ class Jobs:
             job = self.read(job_id)
             stamp = now_ms()
             self._end_stage(job, stamp)
+            job.pop("referenceDetail", None)
             job.update(status=status, stageStartedAt=None, finishedAt=stamp, cancelRequested=False,
-                       progressText=None, **changes)
+                       pauseRequested=False, progressText=None, **changes)
             self.save(job)
         self.append_log(job_id, f"任务状态：{status}。")

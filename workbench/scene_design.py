@@ -22,6 +22,8 @@ def validate_part(part, *, collage=False, assets=None):
                 or not isinstance(part[5], str) or part[5] not in assets):
             raise ValueError("素材层需要有效的坐标、宽高及本镜确认的素材编号。")
         asset = assets[part[5]]
+        if asset.get("generated"):
+            raise ValueError("只允许嵌入本项目上传的真实资料。")
         length = asset["frames"] if asset["kind"] == "video" else 1
         if type(part[6]) is not int or not 0 <= part[6] < length:
             raise ValueError("素材层起始帧超出素材时长。")
@@ -91,7 +93,7 @@ def validate_scene_layers(result, narration=None, *, collage=False, assets=None,
     clean = [validate_layer(layer, collage=collage, assets=assets) for layer in layers]
     moving = any(len(layer["keys"]) >= 2 and
                  any(key[1:5] != layer["keys"][0][1:5] for key in layer["keys"][1:])
-                 for layer in clean if any(part[0] != "text" for part in layer["parts"]))
+                 for layer in clean if any(part[0] not in ("text", "asset") for part in layer["parts"]))
     video = any(p[0] == "asset" and assets[p[5]]["kind"] == "video" for layer in clean for p in layer["parts"])
     if not (moving or static or video):
         raise ValueError("新镜头至少需要一层非文字物体带有动画。")
@@ -124,7 +126,7 @@ def validate_design(result, narration):
         layers = [validate_layer(layer) for layer in layers]
         moving_scenes += any(len(layer["keys"]) >= 2 and
                              any(key[1:5] != layer["keys"][0][1:5] for key in layer["keys"][1:])
-                             for layer in layers if any(part[0] != "text" for part in layer["parts"]))
+                             for layer in layers if any(part[0] not in ("text", "asset") for part in layer["parts"]))
         clean.append({"anchor": anchor, "offset": offset, "layers": layers})
         previous = offset
     if moving_scenes * 3 < len(clean) * 2:

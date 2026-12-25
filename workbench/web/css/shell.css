@@ -701,6 +701,12 @@
   background: var(--paper);
 }
 
+.wb-workspace.wb-working-workspace {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: safe center;
+  overflow: auto;
+}
+
 .wb-working-card {
   width: min(560px, 100%);
   padding: 24px;
@@ -710,10 +716,32 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overflow-wrap: anywhere;
 }
 
 .wb-working-card h2 {
   font-size: 18px;
+}
+
+.wb-working-card > p:not(.inline-error),
+.wb-working-error {
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.wb-working-detail {
+  padding-top: 12px;
+  border-top: 1px solid var(--edge-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-working-error {
+  font-size: 13px;
+}
+
+.wb-working-error summary {
+  cursor: pointer;
 }
 
 .wb-working-progress {
@@ -724,6 +752,7 @@
 
 .wb-working-progress progress {
   flex: 1;
+  min-width: 0;
   height: 8px;
   accent-color: var(--accent);
 }

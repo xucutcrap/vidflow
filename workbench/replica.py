@@ -21,51 +21,33 @@ def sample_rows(rows, count):
     return [rows[round(i*(len(rows)-1)/max(1, count-1))] for i in range(count)]
 
 
-def evidence_images(folder, evidence, refs):
-    """Bind images to their immutable revision and preserve temporal order."""
+def evidence_images(folder, evidence, samples=()):
+    """Read up to four representative frames from the frozen analysis."""
     if folder.is_symlink():
         return []
-    selected = set(refs) if refs is not None else None
-    rows = [row for row in evidence["segments"] if row.get("frames") and
-            (selected is None or row["id"] in selected)]
-    if selected is not None:
-        # Bound the model payload even when a long shot cites dozens of
-        # segments. The review lists any cited IDs with no attached image.
-        rows = sample_rows(rows, 24)
-    else:
-        # Cover rare modes before filling the rest of the planner contact sheet.
-        seen, important = set(), []
-        for row in rows:
-            if not important or set(row.get("modes", [])) - seen:
-                important.append(row)
-                seen.update(row.get("modes", []))
-        if len(important) < 12:
-            important += sample_rows([r for r in rows if r not in important], 12 - len(important))
-        rows = sorted(sample_rows(important, 12), key=lambda s: s["start"])
+    if not samples:
+        rows = [row for row in evidence["segments"] if row.get("frames")]
+        samples = [r["frames"][len(r["frames"]) // 2] for r in sample_rows(rows, 4)]
     images = []
+    seen = set()
     revision = evidence.get("frameRevision") or evidence.get("revision", "")
-    for index, row in enumerate(rows):
-        slots = min(5, 24 // len(rows) + int(index < 24 % len(rows))) if selected else 2
-        frames = row["frames"]
-        sequence = sample_rows(frames, slots)
-        if slots == 1:
-            sequence = [next((f for f in frames if "peak" in f.get("role", "")), frames[len(frames)//2])]
-        for frame in sequence:
-            name = frame.get("filename")
-            if not isinstance(name, str) or not re.fullmatch(r"ev_[a-f0-9]{32}_\d{6,}\.jpg", name) or name.split("_")[1] != revision:
-                continue
-            path = folder / "keyframes" / name
-            if path.is_symlink() or path.parent.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 1024**2:
-                continue
-            data = path.read_bytes()
-            if sha256(data).hexdigest() != frame.get("sha256"):
-                continue
-            images.append({"type": "image", "mimeType": "image/jpeg", "data": base64.b64encode(data).decode("ascii"),
-                           "_source": {"segment": row["id"], "time": frame["time"], "sha256": frame["sha256"]}})
+    for frame in samples[:4]:
+        name = frame.get("filename")
+        if not isinstance(name, str) or not re.fullmatch(r"ev_[a-f0-9]{32}_\d{6,}\.jpg", name) or name.split("_")[1] != revision:
+            continue
+        path = folder / "keyframes" / name
+        if path.is_symlink() or path.parent.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= 1024**2:
+            continue
+        data = path.read_bytes()
+        digest = sha256(data).hexdigest()
+        if digest != frame.get("sha256") or digest in seen:
+            continue
+        seen.add(digest)
+        images.append({"type": "image", "mimeType": "image/jpeg", "data": base64.b64encode(data).decode("ascii")})
     return images
 
 
-def reference_images(root, profile, model, provider, refs=None):
+def reference_images(root, profile, model, provider):
     """Attach a small selection only on the multimodal route used for analysis."""
     item = profile.get("referenceId")
     if (profile.get("analysisMode") != "multimodal" or not re.fullmatch(r"[0-9a-f]{32}", str(item))
@@ -83,7 +65,10 @@ def reference_images(root, profile, model, provider, refs=None):
         return []
     try:
         if direction.is_v3(profile):
-            return evidence_images(folder, profile["evidence"], refs)
+            frames = (profile.get("telemetry") or {}).get("keyframes") or []
+            indices = (profile.get("visualSystem") or {}).get("sampleIndices", [])
+            samples = [frames[i] for i in indices if type(i) is int and 0 <= i < len(frames)]
+            return evidence_images(folder, profile["evidence"], samples)
         saved = json.loads((folder / "analysis.json").read_text(encoding="utf-8"))
         if not profile.get("analyzedAt") or saved.get("analyzedAt") != profile["analyzedAt"]:
             return []
@@ -144,7 +129,7 @@ def reference_for_generation(profile):
                       r"\1引导员", value).replace("萌宠", "引导员")
 
     return {**profile, **{key: neutralize(profile[key]) for key in
-                          ("visualSystem", "editingGrammar", "contracts") if key in profile}}
+                          ("identity", "visualSystem", "editingGrammar", "contracts") if key in profile}}
 
 
 def checkpoint_path(index, scene, narration, reference, revision=None):
@@ -190,6 +175,25 @@ def visuals_current(timeline):
                 for scene in timeline["scenes"]))
 
 
+def is_text_shadow(visuals, beat, parts):
+    """Recognize a label painted twice in the same moving layer for a shadow."""
+    if not beat or not visuals or not 1 <= beat <= len(visuals) or len(parts) != 2:
+        return False
+    if not all(re.fullmatch(r"\d+:\d+", part or "") for part in parts):
+        return False
+    (layer, i), (other, j) = (map(int, part.split(":")) for part in parts)
+    layers = visuals[beat - 1]["layers"]
+    if layer != other or abs(i - j) != 1 or layer >= len(layers):
+        return False
+    items = layers[layer]["parts"]
+    if max(i, j) >= len(items):
+        return False
+    a, b = items[i], items[j]
+    return (a[0] == b[0] == "text" and a[5] == b[5] and a[3] == b[3]
+            and a[4].lower() != b[4].lower()
+            and 0 < math.hypot(a[1] - b[1], a[2] - b[2]) <= min(4, a[3] * .1))
+
+
 def fit_overlapping_text(visuals, problems):
     """Reduce only labels identified by the rendered layout check."""
     targets = set()
@@ -218,9 +222,7 @@ def fit_overlapping_text(visuals, problems):
 def validate_visuals(result, scene, *, family=None, assets=None, partial=False):
     d = scene.get("direction")
     allowed = direction.scene_assets([scene], assets or {}) if d else None
-    camera = d and d["camera"]
-    static = d and (d["hold"] or (camera["start"] != camera["end"] and
-                                  max(camera["start"][2], camera["end"][2]) > 1))
+    static = d and d["hold"]
     visuals = result.get("visuals") if isinstance(result, dict) else None
     if not isinstance(visuals, list) or len(visuals) != len(scene["beats"]):
         raise ValueError(f"请按原顺序给出 {len(scene['beats'])} 个动作拍的画面。")
@@ -238,11 +240,6 @@ def validate_visuals(result, scene, *, family=None, assets=None, partial=False):
                 previous_graphics = shots
                 continue
             layers = validate_scene_layers(visual, collage=family == collage.FAMILY, assets=allowed, static=static)
-            if d and d.get("medium") == "mixed" and not d["hold"] and any(a.get("generated") for a in allowed.values()):
-                motion = any(any(k[1:5] != layer["keys"][0][1:5] for k in layer["keys"][1:])
-                             and any(p[0] not in ("asset", "text") for p in layer["parts"]) for layer in layers)
-                if not motion and not any(a["kind"] == "video" for a in allowed.values()):
-                    raise ValueError("混合镜头须有独立的主体或道具运动，不能只移动整张画稿。")
             if family == COMIC and not (d and direction.used_media([{"layers": layers}])):
                 def illustrated(layer):
                     return any(part[0] in ("path", "asset") for part in layer["parts"])
@@ -292,9 +289,9 @@ def compile_reference(profile, *, portrait=None):
             raise ValueError("新版参考片缺少分段证据，请重新拆解。")
         scale = min(1080 / min(width, height), 1920 / max(width, height))
         dimensions = portrait or [max(2, round(n * scale / 2) * 2) for n in (width, height)]
-        return {"version": 3, "family": "mixed", "layouts": [], "motion": "directed", "avgShotSeconds": None,
+        return {"version": 3, "family": direction.MEDIUM, "layouts": [], "motion": "directed", "avgShotSeconds": None,
                 "revision": profile["evidence"]["revision"], "width": dimensions[0], "height": dimensions[1],
-                "theme": {k: visual[k] for k in ("mode", "palette", "typography", "captionStyle", "backgroundStyle")
+                "theme": {k: visual[k] for k in ("mode", "palette", "typography", "captionStyle", "backgroundStyle", "paperGrain")
                           if k in visual}, "editing": {k: grammar[k] for k in ("rhythm", "pace") if k in grammar}}
 
     # Original scenes are drawn directly from their action and composition notes.

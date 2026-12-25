@@ -16,7 +16,7 @@ def can_resume(job):
             or (stage == "recording" and bool(job.get("recordingOperation")))
             or (stage == "voice" and bool(job.get("voiceUpload")))
             or (stage == "storyboard" and job.get("storyboardPhase") in
-                ("sample_generating", "visual_generating", "scene_redo", "art_generating")))
+                ("text_generating", "sample_generating", "visual_generating", "scene_redo")))
 
 
 def article_url(value):

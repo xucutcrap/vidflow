@@ -237,8 +237,8 @@ function App() {
   const providerVersion = useRef(0);
   const loadModuleProviders = useCallback(async () => {
     const generation = ++providerVersion.current;
-    const entries = await Promise.all(['script', 'storyboard', 'reference', 'cover'].map(async module => {
-      const config = await request(module === 'cover' ? '/api/cover-provider' : `/api/model-modules/${module}`);
+    const entries = await Promise.all(['script', 'storyboard', 'reference'].map(async module => {
+      const config = await request(`/api/model-modules/${module}`);
       return [module, config];
     }));
     if (generation !== providerVersion.current) return;
@@ -541,7 +541,6 @@ function App() {
     reasoningEffort,
     setReasoningEffort,
     openSettings: () => setModelSettingsOpen(selectedJob?.stage === 'storyboard' ? 'storyboard' : 'script'),
-    openImageSettings: () => setModelSettingsOpen('cover'),
     openVoiceSettings: () => setModelSettingsOpen('voice'),
   };
   const selectCurrentShot = useCallback(index => {
@@ -722,7 +721,6 @@ function App() {
               sourceText={entry === 'script' ? scriptText : sourceText} setSourceText={entry === 'script' ? setScriptText : setSourceText}
               url={url} setUrl={setUrl}
               onOpenSettings={() => setModelSettingsOpen(entry === 'idea' ? 'storyboard' : 'script')}
-              openImageSettings={() => setModelSettingsOpen('cover')}
               onSubmit={createProject} busy={busy} error={error} clearError={() => setError('')}
             />}
 
@@ -746,7 +744,6 @@ function App() {
 
             {activeView === 'project' && !showWorkspaceSkeleton && !viewingStep && activeJob && activeJob.stage === 'final' && activeJob.status === 'completed' && <Delivery
               key={activeJob.id} job={activeJob} request={request} onRewind={setRewindTarget} busy={busy}
-              imageService={moduleProviders.cover} onOpenModelSettings={() => setModelSettingsOpen('cover')}
               {...{styleOptions, onAction}} actionError={error}
             />}
 
@@ -859,10 +856,10 @@ function App() {
         ? '修改来源后会在当前任务重新读取内容，并重新制作口播、配音、分镜和成片。'
         : activeJob?.scenario
           ? (rewindTarget === 'style'
-            ? '返回后可继续编辑分镜并重新审核关键镜头，保留当前已确认的口播与配音。'
+            ? '返回后可继续编辑分镜，保留已确认的口播与配音。'
             : rewindTarget === 'voice'
               ? (activeJob.sourceType === 'audio' ? '再次确认口播后需要重新制作分镜、审核和导出。'
-                : '确认新配音后会按新词戳重建分镜，并重新审核关键镜头与导出。')
+                : '确认新配音后会按新词戳重建分镜，需重新制作并导出。')
               : '退回改稿并重新确认口播后，需要重新配音、制作分镜并导出。')
           : rewindTarget === 'style'
             ? '返回后可重新选择画风，并重新制作分镜和成片。'

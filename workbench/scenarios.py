@@ -67,7 +67,7 @@ class Scenario:
                 if directed:
                     d = validate_direction(data.get("direction"), assets)
                     if kind == "evidence" and set(d["assetIds"]) - {details["assetId"]}:
-                        raise ValueError("单素材讲解仅支持指定的原件，混合图层请选自由绘制。")
+                        raise ValueError("真实素材镜头只能绑定本镜指定的原件。")
                     scene["direction"] = d
                     scene["visualAction"] = d["action"]
                 elif not free_layout:
@@ -132,7 +132,7 @@ def evidence(data, assets):
         raise ValueError("真实素材镜头须选择本任务中已上传的截图或录屏。")
     asset = assets[asset_id]
     if asset.get("generated"):
-        raise ValueError("生成插画只能用于示意，不能作为真实证据。")
+        raise ValueError("旧版生成图不能作为真实证据，请选择本项目上传的真实资料。")
     trim = data.get("trim", 0)
     if type(trim) not in (int, float) or not 0 <= trim <= max(0, asset.get("duration", 0) - .1):
         raise ValueError("录屏起播时间超出素材时长。")
@@ -217,7 +217,6 @@ def get_scenario(snapshot, source_type=None):
 def recommend_sample(scenes, host_events=()):
     return max(range(len(scenes)), key=lambda i: (
         len(scenes[i].get("direction", {}).get("assetIds", [])),
-        len(scenes[i].get("direction", {}).get("modes", [])),
         scenes[i].get("direction", {}).get("transition", "cut") != "cut",
         sum(event["transition"] == "ease" and scenes[i].get("start", 0) <= event["frame"] <
             scenes[i].get("end", 0) for event in host_events),

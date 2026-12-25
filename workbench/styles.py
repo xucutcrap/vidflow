@@ -80,7 +80,7 @@ def video_preset_snapshot(preset_id):
     if preset.get("examples"):
         digest = hashlib.sha256(preset_still(preset_id).read_bytes()).hexdigest()
         revision = hashlib.sha256((json.dumps(preset, sort_keys=True) + digest).encode()).hexdigest()[:32]
-        snapshot.update(analysisVersion=3, animatedArtwork=preset.get("animatedArtwork", False), evidence=dict(authored=True, revision=revision,
+        snapshot.update(analysisVersion=3, evidence=dict(authored=True, revision=revision,
                         stillDigest=digest, segments=[dict(row) for row in preset["examples"]]))
         snapshot["visualSystem"]["visualNotes"] = direction
     return snapshot

@@ -19,11 +19,9 @@ export function referenceSelection(id, profile) {
   return {referenceId:id, ...((revision || profile?.id === id) && {referenceRevision:revision || ''})};
 }
 
-export function assetLabel(asset, assets, mark = true) {
-  if (!asset.generated) return asset.name;
-  const prefix = mark && !asset.name.startsWith('示意插画') ? '示意插画 · ' : '';
+export function assetLabel(asset, assets) {
   const duplicate = assets.some(other => other.id !== asset.id && other.name === asset.name);
-  return prefix + asset.name + (duplicate ? ' · ' + asset.id.slice(0, 6) : '');
+  return asset.name + (duplicate ? ' · ' + asset.id.slice(0, 6) : '');
 }
 
 export function evidenceTime(seconds) {
@@ -65,9 +63,19 @@ export function sampleIndices(sample) {
   return (timeline?.scenes || []).map((_, i) => first + i);
 }
 
+// A draft may still be in browser storage from before Vibe Motion.
+export function storyboardScenes(scenes, assets = []) {
+  const generated = new Set(assets.filter(asset => asset.generated).map(asset => asset.id));
+  return scenes.map(({referenceTrace, ...scene}) => {
+    if (!scene.direction) return scene;
+    const {references, modes, artKey, artBrief, alternative, assetIds = [], ...direction} = scene.direction;
+    return {...scene, direction: {...direction, medium: 'vibe-motion', assetIds: assetIds.filter(id => !generated.has(id))}};
+  });
+}
+
 export function newDirection() {
   return {
-    family: 'original', modes: [], references: [], intent: '', action: '',
+    family: 'original', medium: 'vibe-motion', intent: '', action: '',
     camera: {start: [0.5, 0.5, 1], end: [0.5, 0.5, 1]},
     captionY: 0.82, split: false, hold: false, transition: 'cut', needs: [], assetIds: [],
   };

@@ -35,6 +35,11 @@ function ReferenceMetrics({telemetry}) {
   </div>;
 }
 
+const motionFields = [
+  ['composition', '构图与空间'], ['drawing', '造型与用色'], ['texture', '线条与材质'], ['parts', '部件与支点'],
+  ['animation', '动作与缓动'], ['captions', '字幕与留白'], ['continuity', '叙事与衔接'], ['avoid', '应避免的做法'],
+];
+
 const FINISH_LABELS = {
   studio: '暗室高对比',
   paper: '柔和纸本',
@@ -104,6 +109,8 @@ function makeEditableDraft(bp) {
       captionVariant: vis.captionStyle?.variant || 'pill',
       motifStyle: vis.motifStyle || '',
       visualNotes: vis.visualNotes || '',
+      motionGuide: vis.motionGuide || {},
+      paperGrain: vis.paperGrain,
       palette: {
         bg: vis.palette?.bg || '#181b1f',
         body: vis.palette?.body || '#252b32',
@@ -163,6 +170,8 @@ function serializeEditableDraft(draft, original) {
       finish: draft.visualSystem.finish,
       motifStyle: draft.visualSystem.motifStyle.trim(),
       visualNotes: draft.visualSystem.visualNotes.trim(),
+      motionGuide: draft.visualSystem.motionGuide,
+      paperGrain: draft.visualSystem.paperGrain,
       palette: {...draft.visualSystem.palette},
       rendering: {
         ...(origVis.rendering || {}),
@@ -1105,6 +1114,17 @@ export function DouyinDownloader({
                   </label>
 
                   <label className="wb-field">
+                    <span>静止纸纹强度 · {editingDraft.visualSystem.paperGrain == null ? '沿用画风' : Math.round(editingDraft.visualSystem.paperGrain * 100) + '%'}</span>
+                    <input type="range" min="0" max="1" step="0.01" value={editingDraft.visualSystem.paperGrain ?? 0}
+                      onChange={e => setEditingDraft(d => ({...d, visualSystem: {...d.visualSystem, paperGrain: Number(e.target.value)}}))}/>
+                  </label>
+                  {motionFields.map(([key, label]) => <label key={key} className="wb-field">
+                    <span>{label}</span>
+                    <textarea rows={3} maxLength={640} value={editingDraft.visualSystem.motionGuide[key] || ''}
+                      onChange={e => setEditingDraft(d => ({...d, visualSystem: {...d.visualSystem,
+                        motionGuide: {...d.visualSystem.motionGuide, [key]: e.target.value}}}))}/>
+                  </label>)}
+                  <label className="wb-field">
                     <span>画面设计要点（每行一条）</span>
                     <textarea
                       rows={4}
@@ -1146,6 +1166,24 @@ export function DouyinDownloader({
                     </div>
                     {analysis.visualSystem?.visualNotes && <p className="wb-ref-note">{analysis.visualSystem.visualNotes}</p>}
                   </div>
+
+                  {perSegment && <section className="wb-ref-section">
+                    <div className="wb-ref-section-head"><span>Vibe Motion · 全片风格手册</span></div>
+                    <div className="wb-ref-kf-strip">
+                      {(analysis.telemetry?.keyframes || []).filter(kf => analysis.visualSystem?.sampleIndices?.includes(kf.index)).map(kf =>
+                        <button key={kf.index} type="button" className="wb-ref-kf-btn" onClick={() => handleSeekToKeyframe(kf)}>
+                          <img src={kf.url} alt="全片风格样帧" loading="lazy"/>
+                          <span className="wb-mono">{formatDuration(kf.time)}</span>
+                        </button>)}
+                    </div>
+                    <dl className="wb-evidence-notes">
+                      {motionFields.map(([key, label]) => {
+                        const value = analysis.visualSystem?.motionGuide?.[key];
+                        return value && <div key={key}><dt>{label}</dt><dd>{value}</dd></div>;
+                      })}
+                    </dl>
+                    {!analysis.visualSystem?.motionGuide?.parts && <p className="wb-ref-note">尚无部件拆解。可重新拆解参考片，或在编辑中补充。</p>}
+                  </section>}
 
                   {(analysis.identity?.replicaChecklist?.length > 0 || analysis.identity?.creatorPersona) && <div className="wb-ref-section">
                     <div className="wb-ref-section-head">

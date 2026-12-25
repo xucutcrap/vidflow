@@ -9,8 +9,7 @@ from threading import RLock, Event
 from uuid import uuid4
 import wave
 
-from . import composition as edit, composition_media as media, creative_provider, direction, illustrations, replica, usage
-from .cover_design import image_connection
+from . import composition as edit, composition_media as media, creative_provider, direction, replica, usage
 from .commercial_sound import write_foley
 from .contracts import field
 from .job_store import JobStore
@@ -18,7 +17,6 @@ from .jobs import Conflict, now_ms, upgrade_reference, VOICE_CATALOG
 from .media import FPS, srt
 from .picture_cache import digest, picture_key
 from .production import ROOT, cached_result, drawing_input, node_task, request_digest
-from .reference_observations import FRAME_NAME
 
 MUSIC = ROOT / "public" / "music.wav"
 RUNNING = {"queued", "running"}
@@ -51,32 +49,6 @@ def selected_profile(folder, comp):
     except (OSError, ValueError):
         pass
     raise ValueError("项目锁定的参考版本缺失或已变化，请重新选择参考片。")
-
-
-def public_reference_evidence(profile, root):
-    """Expose only existing frames from the revision frozen in this job or project."""
-    if not direction.is_v3(profile):
-        return {}
-    evidence = profile["evidence"]
-    item = profile.get("referenceId")
-    revision = evidence.get("frameRevision") or evidence.get("revision")
-    segments = []
-    valid = all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{32}", value)
-                for value in (item, revision))
-    if valid:
-        folder = Path(root) / "douyin" / "items" / item / "keyframes"
-        valid = not folder.is_symlink() and not folder.parent.is_symlink()
-    for row in evidence["segments"]:
-        available = []
-        for frame in row.get("frames", []) if valid else []:
-            name = frame.get("filename")
-            if not isinstance(name, str) or not FRAME_NAME.fullmatch(name) or not name.startswith(f"ev_{revision}_"):
-                continue
-            path = folder / name
-            if not path.is_symlink() and path.is_file():
-                available.append({**frame, "url": f"/api/douyin/downloads/{item}/keyframes/{name}?v={revision}"})
-        segments.append({**row, "frames": available})
-    return {**evidence, "segments": segments}
 
 
 def upload(folder, stream, length, name, video=False):
@@ -216,9 +188,7 @@ class Projects:
         p = self.store.read(pid)
         p.pop("requests", None)
         try:
-            profile = selected_profile(self.store.folder(pid), p["composition"])
-            if profile:
-                p["referenceEvidence"] = public_reference_evidence(profile, self.jobs.root.parent)
+            selected_profile(self.store.folder(pid), p["composition"])
         except ValueError as error:
             p["referenceIssue"] = str(error)
         p["generators"] = creative_provider.available()
@@ -252,6 +222,8 @@ class Projects:
         return saved
 
     def create(self, data, video=None, *, reference_profile=None):
+        if data.get("external") or data.get("artwork"):
+            raise ValueError("动画只支持 Vibe Motion。")
         pid = uuid4().hex
         folder = self.store.folder(pid)
         for name in ("assets", "cache", "revisions", "runs", "exports"):
@@ -290,10 +262,7 @@ class Projects:
                 if p["sourceType"] == "video":
                     self.enqueue(p, {"target": "prepare"})
                 elif data.get("autoProduce") is True:
-                    external = data.get("external") is True
-                    self.enqueue(p, {"target": "generate_video" if external else "generate",
-                                     "requestId": pid, "autoExport": True,
-                                     **({"artwork": data["artwork"]} if not external and data.get("artwork") else {})})
+                    self.enqueue(p, {"target": "generate", "requestId": pid, "autoExport": True})
                 else:
                     self.save(p)
             return self.public(pid)
@@ -380,7 +349,7 @@ class Projects:
             else:
                 if "direction" in data:
                     raise ValueError("请选择跟随创意、内置风格或参考片。")
-                if data.get("target") in ("generate", "generate_video"):
+                if data.get("target") == "generate":
                     preset = data.get("stylePresetId")
                     automatic = data.get("autoStyle") is True
                     if automatic and (preset is not None or reference_profile is not None):
@@ -397,14 +366,16 @@ class Projects:
                 raise Conflict("当前任务不能重试。")
             data = p["run"]["input"]
             target = data.get("target")
-        if target not in ("prepare", "generate", "redraw", "plan", "revise", "voice", "beats", "mix", "preview", "export", "generate_music", "generate_video"):
+        if data.get("artwork") or data.get("external"):
+            raise ValueError("动画只支持 Vibe Motion。")
+        if target not in ("prepare", "generate", "redraw", "plan", "revise", "voice", "beats", "mix", "preview", "export", "generate_music"):
             raise ValueError("请选择可用的制作操作。")
         if (target == "prepare") != (p["revision"] == 0):
             raise Conflict("素材准备状态已变化。")
         comp = p["composition"]
-        if target in ("generate_music", "generate_video") and not creative_provider.available()[target[9:]]:
+        if target == "generate_music" and not creative_provider.available()[target[9:]]:
             raise ValueError("尚未配置这项生成服务。")
-        if (target in ("generate", "generate_video") and
+        if (target == "generate" and
                 (not comp.get("prompt") or ("direction" not in data and (comp["shots"] or comp.get("movie"))))):
             raise ValueError("请选择尚未生成的动画草稿。")
         if target == "redraw":
@@ -463,7 +434,7 @@ class Projects:
                 self.finish(state, "completed" if done else "review")
                 if (run["target"] == "revise" and state["revision"] > run["revision"]) or (
                         run["input"].get("autoExport") is True and
-                        run["target"] in ("generate", "generate_video", "redraw")):
+                        run["target"] in ("generate", "redraw")):
                     self.enqueue(state, {"target": "export"})
             # Only one worker can write preview files at a time.
             for old in (self.store.folder(pid) / "cache").glob("v*-*.mp4"):
@@ -490,7 +461,7 @@ class Projects:
         comp, assets = p["composition"], p["assets"]
         run = p["run"]
         target, data = run["target"], run["input"]
-        if target in ("generate", "generate_video") and "direction" in data:
+        if target == "generate" and "direction" in data:
             comp.update(direction=data["direction"], shots=[], movie=None)
             comp.pop("artAssets", None)
             comp.pop("referenceRender", None)
@@ -518,31 +489,14 @@ class Projects:
             progress("提取画面与原声")
             prepare_base(folder, p)
             return dict(composition=comp, baseReady=(folder / "picture.mp4").exists(), notice=p.get("notice"))
-        if target in ("generate_music", "generate_video"):
-            kind = target[9:]
-            progress("生成配乐" if kind == "music" else "生成视频")
+        if target == "generate_music":
+            progress("生成配乐")
             request_id = media.key([p["id"], data["requestId"]])
             raw = folder / "assets" / (request_id + ".media")
             if not raw.exists():
-                prompt = data.get("instruction") if kind == "music" else comp["prompt"]
-                if kind == "video" and comp.get("direction"):
-                    style = comp["direction"]
-                    if style.get("version") == 3 or style.get("legacySnapshot"):
-                        style = {key: style[key] for key in ("name", "palette")}
-                    prompt += "\n画面风格 " + json.dumps(style, ensure_ascii=False)
-                creative_provider.generate(kind, prompt, comp["canvas"]["frames"], request_id, raw, stop,
-                                           canvas=comp["canvas"])
-            if kind == "music":
-                add_audio(folder, p, raw, "生成配乐", "music")
-            else:
-                video, _, frames = media.probe(raw)
-                if not video or abs(frames-comp["canvas"]["frames"]) > 1:
-                    raise ValueError("生成视频与目标时长不符，请检查生成服务。")
-                path = folder / "assets" / (request_id+".mp4")
-                canvas, _ = media.prepare_movie(raw, path)
-                if canvas["frames"] != comp["canvas"]["frames"]:
-                    raise ValueError("视频帧数与编辑时长不符。")
-                comp.update(movie=path.name, canvas=canvas)
+                creative_provider.generate("music", data.get("instruction"), comp["canvas"]["frames"],
+                                           request_id, raw, stop, canvas=comp["canvas"])
+            add_audio(folder, p, raw, "生成配乐", "music")
             return {"composition": comp}
         if target in ("generate", "redraw", "plan", "revise"):
             provider = self.jobs.storyboard_provider()
@@ -555,11 +509,11 @@ class Projects:
                     raise InterruptedError
                 return node_task("agent", {"prompt": prompt}, model, should_stop=stop.is_set)
 
-            def directed_request(prompt, refs, validate):
+            images = replica.reference_images(self.jobs.root.parent, profile, model, self.jobs.model_provider) if profile else []
+
+            def directed_request(prompt, validate):
                 if stop.is_set():
                     raise InterruptedError
-                images = replica.reference_images(self.jobs.root.parent, profile, model,
-                                                  self.jobs.model_provider, refs=refs)
                 payload = drawing_input(prompt, images)
                 # Identical text can have different reference images, even on
                 # the same model after a re-analysis or provider configuration change.
@@ -568,7 +522,7 @@ class Projects:
                 def generate():
                     return validate(node_task("agent", payload, model, should_stop=stop.is_set))
 
-                return cached_result(folder / "cache", f"directed-{key}.json", key, validate, generate), images
+                return cached_result(folder / "cache", f"directed-{key}.json", key, validate, generate)
 
             def draw_shot(index, instruction=""):
                 if profile:
@@ -613,20 +567,8 @@ class Projects:
                 progress("分析修改范围")
                 return dict(proposal=edit.propose(comp, assets, data["instruction"], ask))
             if target == "generate" and profile:
-                progress("按参考时段规划镜头与动作")
+                progress("按全片风格规划镜头与动作")
                 comp.update(edit.directed_plan(comp, profile, directed_request))
-                if data.get("artwork"):
-                    def check():
-                        if stop.is_set():
-                            raise InterruptedError
-                    canvas = comp["canvas"]
-                    registry = self.store.read_optional(p["id"], "evidence.json") or {}
-                    comp["artAssets"] = illustrations.prepare_artwork(self.jobs.root.parent, folder, profile,
-                        comp["shots"], registry, data["artwork"], lambda: image_connection(self.jobs.model_provider),
-                        progress, check, canvas=(canvas["width"], canvas["height"]), style=comp["style"])
-                else:
-                    for shot in comp["shots"]:
-                        shot["direction"]["medium"] = "vector"
                 for i in range(len(comp["shots"])):
                     progress(f'绘制第 {i+1} / {len(comp["shots"])} 镜')
                     with usage.scope(shot=i+1):

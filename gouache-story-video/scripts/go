@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+py="${GOUACHE_ENV:-$HOME/.local/share/gouache-story-video/venv}/bin/python"
+test -x "$py" || { echo "请先运行 sh $here/setup.sh" >&2; exit 1; }
+exec "$py" -B -u "$here/studio.py" "$@"

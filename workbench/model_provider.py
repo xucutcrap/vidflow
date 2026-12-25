@@ -29,7 +29,6 @@ class ModelProvider:
         self.config_path = self.root / "model-provider.json"
         self.key_path = self.root / "model-provider.key"
         self.dashscope_key_path = self.root / "dashscope.key"
-        self.image_config_path = self.root / "image-provider.json"
         self.lock = RLock()
         if not self.config_path.exists():
             self._save({"baseUrl": DEFAULT_BASE_URL, "api": "openai-responses", "models": [],
@@ -89,34 +88,6 @@ class ModelProvider:
     def voice_public(self):
         with self.lock:
             return {"hasApiKey": self.dashscope_key_path.is_file()}
-
-    def read_image_connection(self):
-        with self.lock:
-            try:
-                return json.loads(self.image_config_path.read_text(encoding="utf-8"))
-            except FileNotFoundError:
-                return None
-
-    def save_image_connection(self, data, fallback=None):
-        base_url = self.normalize_base_url(data.get("baseUrl"))
-        model = data.get("model")
-        key = data.get("apiKey", "")
-        if not isinstance(model, str) or not MODEL_ID.fullmatch(model):
-            raise ValueError("请输入有效的图像模型名称。")
-        if not isinstance(key, str) or len(key) > 4096 or "\n" in key or "\r" in key:
-            raise ValueError("请输入有效的图像服务 API 密钥。")
-        with self.lock:
-            previous = self.read_image_connection() or fallback or {}
-            key = key.strip() or (previous.get("apiKey") if previous.get("baseUrl") == base_url else "")
-            if not key:
-                raise ValueError("请填写此图像服务的 API 密钥。")
-            config = {"baseUrl": base_url, "model": model, "apiKey": key}
-            temporary = self.image_config_path.with_suffix(".tmp")
-            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as file:
-                json.dump(config, file, ensure_ascii=False)
-            temporary.chmod(0o600)
-            temporary.replace(self.image_config_path)
 
     def storyboard_concurrency(self):
         with self.lock:

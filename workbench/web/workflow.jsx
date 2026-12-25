@@ -21,13 +21,12 @@ const SUBSTAGE_LABELS = {
 
 const STORYBOARD_PHASE_LABELS = {
   text_setup: '分镜准备',
-  art_generating: '正在制作连续插画',
   text_generating: '正在生成分镜',
   text_review: '分镜编辑',
   key_setup: '选择关键镜头',
   sample_generating: '正在制作关键镜头',
   sample_review: '关键镜头待审核',
-  visual_generating: '制作其余镜头',
+  visual_generating: '制作全片动画',
   scene_redo: '单镜重做',
   style: '选择画风',
   complete: '分镜已完成',
@@ -36,6 +35,14 @@ const STORYBOARD_PHASE_LABELS = {
 export function resumeLabel(job) {
   if (!job.canResume || !['paused', 'cancelled'].includes(job.status)) return '';
   return job.stage === 'final' ? '重新导出' : '继续制作';
+}
+
+export function storyboardConnectionError(job) {
+  if (job.stage !== 'storyboard' || job.storyboardPhase !== 'text_generating' || job.status !== 'failed') return '';
+  if (!/模型.*(网络连接中断|连接超时|connect timeout)/i.test(job.error || '')) return '';
+  return /超时|timed?\s*out/i.test(job.error)
+    ? '连接分镜模型超时，请检查网络或代理后重试。'
+    : '无法连接分镜模型，请检查网络或代理后重试。';
 }
 
 export function describeJobState(job) {
@@ -150,7 +157,10 @@ export function StageNav({
 
   const elapsed = job?.stageStartedAt ? Math.max(0, (now - job.stageStartedAt) / 1000) : null;
   const average = averages[job?.stage];
-  const remaining = typeof average === 'number' && elapsed !== null ? Math.max(0, average - elapsed) : null;
+  // The historical storyboard average includes planning and all shots, even
+  // when the current run is resuming just one unfinished shot.
+  const remaining = job?.storyboardPhase !== 'visual_generating' && typeof average === 'number' && elapsed !== null
+    ? Math.max(0, average - elapsed) : null;
   const stateDesc = describeJobState(job);
   const showBanner = !!job && (
     ['running', 'queued', 'paused', 'failed', 'cancelled'].includes(status) || !!viewing
@@ -226,7 +236,7 @@ export function StageNav({
             <span>已保存 {job.savedShots.count}/{job.savedShots.total} 镜</span>}
         </> : status === 'failed' ? <>
           <strong>当前步骤未完成</strong>
-          <span>{job.error || '这一步未能完成，请查看日志后重试。'}</span>
+          <span>{storyboardConnectionError(job) || job.error || '这一步未能完成，请查看日志后重试。'}</span>
           {job.storyboardPhase === 'visual_generating' && job.savedShots &&
             <span>已保存 {job.savedShots.count}/{job.savedShots.total} 镜，重试时会复用。</span>}
         </> : <>

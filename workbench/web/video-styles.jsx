@@ -1,6 +1,5 @@
 import React, {useRef, useState} from 'react';
 import {Alert, Button, Empty, Input, Modal, Segmented, Spin} from 'antd';
-import {ArtworkOption} from './artwork';
 import catalog from '../video-style-library.json';
 import {Icon} from './ui';
 import {missingReference, referenceSelection} from './reference-evidence.mjs';
@@ -52,7 +51,7 @@ export function VideoStyleLibrary({selectedId, onUse, busy}) {
     <div className="video-style-shell">
       <header className="video-style-hero">
         <div className="video-style-hero-copy">
-          <p className="video-style-hero-meta">{catalog.libraries.length} 个风格来源 <span/> {catalog.presets.length} 款静帧配方</p>
+          <p className="video-style-hero-meta">{catalog.libraries.length} 个风格来源 <span/> {catalog.presets.length} 款动画风格</p>
           <h1 id="video-style-title">视频风格库</h1>
           <p>先看画面，再为你的视频选定构图、材质和节奏。</p>
           <button type="button" className="primary video-style-hero-button" onClick={() => filter('', true)}>
@@ -249,7 +248,7 @@ function CreativeMark() {
 }
 
 export function VisualChoice({value: selection = {}, onChange, disabled, saved: snapshot, profiles = [],
-  onRegenerate, regenerateNote, actionError, allowArtwork, ...loadingProps}) {
+  onRegenerate, regenerateNote, actionError, ...loadingProps}) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(null);
   const [submitted, setSubmitted] = useState(false);
@@ -312,9 +311,6 @@ export function VisualChoice({value: selection = {}, onChange, disabled, saved: 
       footer={<>
         {onRegenerate && <div className="vf-style-regenerate-note">
           <p>{regenerateNote}</p>
-          {allowArtwork && (draft?.referenceId || preset?.examples) &&
-            <ArtworkOption key={draft.referenceId || preset.id} disabled={disabled} value={draft.artwork}
-              change={artwork => setDraft({...draft, artwork})}/>}
           {submitted && actionError && <p className="inline-error" role="alert">{actionError}</p>}
         </div>}
         <footer className="vf-style-footer">
@@ -335,6 +331,6 @@ export function VisualChoice({value: selection = {}, onChange, disabled, saved: 
 
 export function ProjectRestyle({job, styleOptions, disabled, onAction, actionError}) {
   return <VisualChoice {...styleOptions} saved={job.referenceProfile} {...{disabled, actionError}}
-    regenerateNote="按新风格重新生成分镜，并重新审核关键镜头。已确认的口播和声音可继续使用。"
+    regenerateNote="按新风格重新生成分镜，保留已确认的口播和声音。"
     onRegenerate={choice => onAction('change_style', choice)}/>;
 }

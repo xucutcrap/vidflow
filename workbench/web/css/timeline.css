@@ -1,5 +1,5 @@
 /* ============================================================================
-   Stage 5: Full-Film Review (Dark Graphite Monitor + Timeline Deck)
+   Stage 5: Full-Film Review
    ============================================================================ */
 .wb-review-shell {
   flex: 1;
@@ -60,7 +60,7 @@
   aspect-ratio: 9 / 16;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--graphite);
+  background: var(--paper);
   flex: none;
 }
 
@@ -77,7 +77,7 @@
   bottom: 3px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: rgba(22, 24, 26, 0.82);
+  background: rgb(41 36 30 / 82%);
   color: #fff;
   font-size: 9.5px;
   line-height: 1.2;
@@ -89,8 +89,8 @@
   left: 3px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: var(--amber);
-  color: #16181a;
+  background: var(--amber-soft);
+  color: var(--amber-text);
   font-size: 9px;
   font-weight: 750;
   line-height: 1.2;
@@ -134,14 +134,15 @@
   white-space: nowrap;
 }
 
-/* Dark Graphite Monitor Column */
+/* Shared preview monitor */
 .wb-monitor-column {
+  container: monitor / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--graphite);
-  color: var(--graphite-text);
+  background: var(--paper);
+  color: var(--ink);
   overflow: hidden;
 }
 
@@ -152,8 +153,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 8px 14px;
-  background: var(--graphite-panel);
-  border-bottom: 1px solid var(--graphite-border);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--edge);
   font-size: 12px;
 }
 
@@ -164,29 +165,29 @@
   min-width: 0;
 }
 
-.wb-badge-dark {
+.wb-monitor-badge {
   display: inline-flex;
   align-items: center;
   padding: 2px 7px;
   border-radius: 4px;
-  background: var(--graphite-elevated);
-  border: 1px solid var(--graphite-border);
-  color: var(--graphite-text);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
   font-size: 11px;
   font-weight: 650;
   white-space: nowrap;
 }
 
-.wb-badge-dark.is-done {
-  background: color-mix(in srgb, var(--success) 34%, var(--graphite));
-  border-color: var(--success);
-  color: var(--success-soft);
+.wb-monitor-badge.is-done {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success);
 }
 
 .wb-monitor-shot-label {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--graphite-text);
+  color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -197,21 +198,39 @@
   align-items: center;
   gap: 5px;
   font-size: 12px;
-  color: var(--graphite-text);
+  color: var(--ink);
   white-space: nowrap;
   flex: none;
 }
 
 .wb-tc-sep {
-  color: var(--graphite-muted);
+  color: var(--muted);
 }
 
 .wb-tc-frame {
   margin-left: 6px;
   padding-left: 8px;
-  border-left: 1px solid var(--graphite-border);
+  border-left: 1px solid var(--edge);
   font-size: 11px;
-  color: var(--graphite-muted);
+  color: var(--muted);
+}
+
+@container monitor (max-width: 540px) {
+  .wb-tc-frame {
+    display: none;
+  }
+}
+
+@container monitor (max-width: 340px) {
+  .wb-monitor-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .wb-monitor-meta {
+    max-width: 100%;
+  }
 }
 
 .wb-monitor-well {
@@ -222,19 +241,19 @@
   justify-content: center;
   padding: 12px 18px;
   overflow: hidden;
-  background: radial-gradient(circle at center, var(--graphite-panel), var(--graphite));
+  container-type: size;
+  background: var(--surface-tint);
 }
 
 .wb-monitor-frame {
-  height: 100%;
-  max-height: 100%;
-  max-width: 100%;
-  aspect-ratio: 9 / 16;
+  /* Contain the actual composition without a second letterbox around the player. */
+  width: min(100%, 100cqh * var(--monitor-ratio));
+  aspect-ratio: var(--monitor-ratio);
   position: relative;
-  background: #000;
+  background: var(--surface-alt);
   border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-shadow: var(--shadow-raised), 0 0 0 1px var(--edge);
 }
 
 .wb-monitor-caption-strip {
@@ -243,8 +262,8 @@
   align-items: center;
   gap: 10px;
   padding: 8px 14px;
-  background: var(--graphite-panel);
-  border-top: 1px solid var(--graphite-border);
+  background: var(--surface-alt);
+  border-top: 1px solid var(--edge);
   min-height: 36px;
 }
 
@@ -252,15 +271,15 @@
   flex: none;
   padding: 1px 6px;
   border-radius: 4px;
-  background: var(--graphite-elevated);
-  color: var(--amber);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 11px;
   font-weight: 650;
 }
 
 .wb-caption-text {
   font-size: 13px;
-  color: #f1f5f7;
+  color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -480,13 +499,13 @@
 }
 
 /* ============================================================================
-   Dark Timeline Deck & Amber Playhead
+   Timeline and playback controls
    ============================================================================ */
 .wb-timeline-deck {
   flex: none;
-  background: var(--graphite-panel);
-  color: var(--graphite-text);
-  border-top: 1px solid var(--graphite-border);
+  background: var(--surface-alt);
+  color: var(--ink);
+  border-top: 1px solid var(--edge);
   display: flex;
   flex-direction: column;
   user-select: none;
@@ -498,8 +517,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 7px 14px;
-  border-bottom: 1px solid var(--graphite-border);
-  background: var(--graphite);
+  border-bottom: 1px solid var(--edge);
+  background: var(--surface);
   flex-wrap: wrap;
 }
 
@@ -516,17 +535,17 @@
   height: 28px;
   padding: 0 10px;
   border-radius: 5px;
-  border: 1px solid var(--graphite-border);
-  background: var(--graphite-elevated);
-  color: var(--graphite-text);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .wb-tbtn:hover:not(:disabled) {
-  background: var(--graphite-hover);
-  border-color: #4a5159;
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 
 .wb-tbtn-primary {
@@ -541,9 +560,9 @@
 }
 
 .wb-tbtn.is-active {
-  background: rgba(230, 157, 53, 0.2);
-  border-color: var(--amber);
-  color: var(--amber);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-hover);
 }
 
 .wb-transport-hint {
@@ -551,7 +570,7 @@
   align-items: center;
   gap: 12px;
   font-size: 12px;
-  color: var(--graphite-text);
+  color: var(--ink);
 }
 
 .wb-timeline-scroll {
@@ -579,24 +598,24 @@
   align-items: center;
   font-size: 11px;
   font-weight: 600;
-  color: var(--graphite-muted);
+  color: var(--muted);
   white-space: nowrap;
 }
 
 .wb-track-lane {
   position: relative;
   border-radius: 5px;
-  background: var(--graphite);
-  border: 1px solid var(--graphite-border);
+  background: var(--surface-tint);
+  border: 1px solid var(--edge);
   overflow: visible;
 }
 
 .wb-ruler-lane {
   height: 24px;
   cursor: ew-resize;
-  background: var(--graphite-panel);
+  background: var(--surface-alt);
   border-color: transparent;
-  border-bottom: 1px solid var(--graphite-border);
+  border-bottom: 1px solid var(--edge);
   border-radius: 0;
   touch-action: none;
 }
@@ -615,13 +634,13 @@
 .wb-ruler-tick i {
   width: 1px;
   height: 6px;
-  background: #555c65;
+  background: var(--accent-border);
 }
 
 .wb-ruler-tick em {
   font-style: normal;
   font-size: 10px;
-  color: var(--graphite-muted);
+  color: var(--muted);
   margin-top: 1px;
 }
 
@@ -641,9 +660,9 @@
   bottom: 2px;
   padding: 0 6px;
   border-radius: 4px;
-  border: 1px solid var(--graphite-border);
-  background: var(--graphite-elevated);
-  color: var(--graphite-text);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--ink);
   display: flex;
   align-items: center;
   gap: 5px;
@@ -654,13 +673,18 @@
   text-align: left;
 }
 
+.wb-track-clip > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .wb-track-clip:hover {
-  background: var(--graphite-hover);
+  background: var(--accent-soft);
   border-color: var(--accent-border);
 }
 
 .wb-track-clip.is-key {
-  border-color: rgba(230, 157, 53, 0.7);
+  border-color: var(--amber-strong);
 }
 
 .wb-track-clip.is-active {
@@ -678,9 +702,9 @@
   bottom: 2px;
   padding: 0 5px;
   border-radius: 3px;
-  border: 1px solid #363b42;
-  background: var(--graphite-elevated);
-  color: #c9ccd1;
+  border: 1px solid var(--edge);
+  background: var(--surface-alt);
+  color: var(--muted);
   font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -689,14 +713,14 @@
 }
 
 .wb-caption-clip:hover {
-  background: var(--graphite-hover);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
 }
 
 .wb-caption-clip.is-active {
-  background: rgba(230, 157, 53, 0.28);
-  border-color: var(--amber);
-  color: #fff;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-hover);
   z-index: 2;
 }
 
@@ -706,7 +730,7 @@
   top: 2px;
   bottom: -4px;
   width: 2px;
-  background: var(--amber);
+  background: var(--amber-strong);
   transform: translateX(-50%);
   pointer-events: none;
   z-index: 6;
@@ -720,7 +744,7 @@
   transform: translateX(-50%);
   width: 10px;
   height: 10px;
-  background: var(--amber);
+  background: var(--amber-strong);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
@@ -729,11 +753,11 @@
   top: -4px;
   bottom: -4px;
   width: 1.5px;
-  background: var(--amber);
+  background: var(--amber-strong);
   transform: translateX(-50%);
   pointer-events: none;
   z-index: 6;
-  box-shadow: 0 0 6px rgba(230, 157, 53, 0.55);
+  box-shadow: 0 0 0 1px rgb(255 253 249 / 55%);
 }
 
 .wb-review-shell[data-scrubbing="true"] .wb-playhead-line {

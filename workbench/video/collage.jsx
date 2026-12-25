@@ -61,7 +61,7 @@ export function PaperBackdrop({variant, palette}) {
   </svg>;
 }
 
-export function PaperGrain() {
+export function PaperGrain({opacity = .72}) {
   return <div aria-hidden style={{position:'absolute', inset:0, pointerEvents:'none',
-    backgroundImage:paperTexture(), backgroundSize:'68% auto', mixBlendMode:'soft-light', opacity:.72}}/>;
+    backgroundImage:paperTexture(), backgroundSize:'68% auto', mixBlendMode:'soft-light', opacity}}/>;
 }

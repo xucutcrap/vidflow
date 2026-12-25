@@ -25,6 +25,7 @@ if (mode === 'extract') {
   const runtime = await ModelRuntime.create();
   const configured = SettingsManager.create(process.cwd());
   const selectedModel = input.model;
+  const drawingMaxTokens = input.drawingMaxTokens;
   const endpoint = selectedModel?.baseUrl?.trim() || process.env.VIDEO_FACTORY_PI_BASE_URL?.trim();
   const provider = endpoint ? 'video-factory' : process.env.VIDEO_FACTORY_PI_PROVIDER || configured.getDefaultProvider();
   const modelId = selectedModel?.id || process.env.VIDEO_FACTORY_PI_MODEL || configured.getDefaultModel();
@@ -59,6 +60,7 @@ if (mode === 'extract') {
     model = configuredModel ?? available.find(candidate => candidate.provider === 'openai' && candidate.id === 'gpt-4.1-mini');
   }
   if (!model) throw new Error('没有可用的 Pi 模型，请设置 VIDEO_FACTORY_PI_PROVIDER 和 VIDEO_FACTORY_PI_MODEL。');
+  if (drawingMaxTokens) model = {...model, maxTokens: Math.min(model.maxTokens, drawingMaxTokens)};
   const cwd = process.cwd();
   const loader = new DefaultResourceLoader({
     cwd, agentDir: getAgentDir(), noExtensions: true, noSkills: true,
@@ -71,15 +73,26 @@ if (mode === 'extract') {
     cwd, model, modelRuntime: runtime, resourceLoader: loader,
     noTools: true,
     settingsManager: SettingsManager.inMemory({
-      retry: {enabled: true, maxRetries: 2, baseDelayMs: 1500, maxAgentDelayMs: 8000},
+      retry: drawingMaxTokens ? {enabled: false, provider: {maxRetries: 0}}
+        : {enabled: true, maxRetries: 2, baseDelayMs: 1500, maxAgentDelayMs: 8000},
     }),
     sessionManager: SessionManager.inMemory(cwd),
   });
   const releaseUsage = observeUsage(session, model, process.env.VIDEO_FACTORY_USAGE_PATH);
+  // Pi may omit a truncated response from the conversation history.
+  let truncated = false;
+  const unsubscribe = session.subscribe(event => {
+    if (event.type === 'message_end' && event.message.role === 'assistant') {
+      truncated = event.message.stopReason === 'length';
+    }
+  });
   try {
     if (selectedModel?.effort) session.setThinkingLevel(selectedModel.effort);
     await session.prompt(input.prompt, {images: input.images});
     const message = session.messages.findLast(message => message.role === 'assistant');
+    if (drawingMaxTokens && truncated) {
+      throw new Error('Pi 模型绘制达到输出上限。请简化本镜动作或细节后重试。');
+    }
     if (!message || ['error', 'aborted'].includes(message.stopReason)) {
       if (message?.errorMessage) console.error('模型服务错误详情:', message.errorMessage.replaceAll(process.env.OPENAI_API_KEY || '\0', '[REDACTED]'));
       throw new Error(formatModelRequestError(model, message?.errorMessage, process.env.OPENAI_API_KEY));
@@ -87,6 +100,7 @@ if (mode === 'extract') {
     const response = message.content.filter(part => part.type === 'text').map(part => part.text).join('').trim();
     process.stdout.write(JSON.stringify(parseModelJson(response)));
   } finally {
+    unsubscribe();
     releaseUsage();
     session.dispose();
   }

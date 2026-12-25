@@ -7,6 +7,7 @@ import {AssetPart} from './asset';
 import {beatTiming, motionProgress} from './beat-motion.mjs';
 import {cameraPose, currentReplica, slideAt} from './direction.mjs';
 import {hostFramingVersion} from './host-layout.mjs';
+import {captionInArtwork, emphasis} from './reference-caption.mjs';
 
 const fonts = {
   sans: '"PingFang SC", "Noto Sans CJK SC", sans-serif',
@@ -240,6 +241,8 @@ function ReplicaScene({project, scene, frame, assetBase, audit, contentStyle, pu
     const collage = family === 'engraving-collage';
     const seconds = visual && (frame - timing.start) / project.fps;
     const archive = collage && visual?.shots;
+    const grain = directed && !isEvidence && Number.isFinite(theme.paperGrain)
+      ? theme.paperGrain : (collage || comic) ? .72 : 0;
     const media = {frame, assets: project.assets, assetBase, audit, timing: isEvidence ? scene : timing};
     const artwork = isEvidence ? <svg viewBox={viewBox} width="100%" height="100%">
       <AssetPart media={media} graphic={audit ? 'evidence' : undefined} highlight={beat} accent={colors.palette.accent}
@@ -253,7 +256,7 @@ function ReplicaScene({project, scene, frame, assetBase, audit, contentStyle, pu
     const content = directed ? <div data-camera style={{...stage, transformOrigin: '0 0',
       transform: `translate(${-100 * pose.x}%, ${-100 * pose.y}%) scale(${pose.scale})`}}>{artwork}</div> : artwork;
     return <div data-reference-family={family} data-reference-layout={layout} style={{...style,
-      ...(directed && {overflow: 'hidden'}), ...((collage || comic) && {isolation:'isolate'})}}>
+      ...(directed && {overflow: 'hidden'}), ...(grain > 0 && {isolation:'isolate'})}}>
       {collage && !archive && theme.mode !== 'dark' && <PaperBackdrop palette={colors.palette} variant={index + (scene.offset || 0)%4}/>}
       {comic && <ComicPaper comic={directed ? {...comic, split: false} : comic} palette={colors.palette} unit={unit}/>}
       {!comic && colors.texture && <div aria-hidden style={{position: 'absolute', inset: 0, backgroundImage: colors.texture,
@@ -262,7 +265,7 @@ function ReplicaScene({project, scene, frame, assetBase, audit, contentStyle, pu
         {content}
       </div> : content}
       {directed && settings.split && <ComicGutter comic={settings} palette={colors.palette} unit={unit}/>}
-      {(collage || comic) && <PaperGrain/>}
+      {grain > 0 && <PaperGrain opacity={grain}/>}
     </div>;
   }
   return <div data-reference-family={project.referenceRender.family} data-reference-layout={layout} style={style}>
@@ -311,7 +314,7 @@ function ReplicaScene({project, scene, frame, assetBase, audit, contentStyle, pu
   </div>;
 }
 
-export function ReplicaCaption({project, scene, cue}) {
+export function ReplicaCaption({project, scene, cue, frame}) {
   const {theme, version} = project.referenceRender;
   const settings = version === 3 ? scene.direction : project.referenceRender;
   const {family} = settings;
@@ -327,6 +330,27 @@ export function ReplicaCaption({project, scene, cue}) {
   const edge = paper ? theme.palette.paper : theme.palette.ink;
   const position = Number.isFinite(center) ? {top: `${center * 100}%`, transform: 'translateY(-50%)'} :
     {bottom: project.productionMode === 'live_host' ? '13%' : cap.position === 'mid-lower' ? '12%' : paper ? '10%' : collage ? '8%' : '4.5%'};
+  if (version === 3) {
+    // A rounded cut can leave the outgoing cue on screen for one frame.
+    const cut = (scene.start + (project.previewStartFrame ?? project.audioStart ?? 0)) / project.fps;
+    if (cue.start < cut && (cue.end - cut) * project.fps <= 1) return null;
+  }
+  if (version >= 2 && captionInArtwork(project, scene, frame, cue.text)) return null;
+  const accent = cap.accent || theme.palette.accent;
+  const keyword = version >= 2 && accent ? emphasis(cue.text, scene) : '';
+  const at = cue.text.indexOf(keyword);
+  const content = keyword ? <>{cue.text.slice(0, at)}<span style={{color: accent}}>{keyword}</span>{cue.text.slice(at + keyword.length)}</> : cue.text;
+  if (version >= 2 && outline && !comic) {
+    const length = Array.from(cue.text).reduce((n, c) => n + (/[a-z0-9 .-]/.test(c) ? .64 : 1), 0);
+    const size = Math.min(82 * unit, project.height * .061, project.width * .86 / (length * .74));
+    return <div style={{position: 'absolute', ...position, left: 0, right: 0, display: 'flex', justifyContent: 'center'}}>
+      <span data-layout-caption style={{flex: 'none', whiteSpace: 'nowrap', fontSize: size, lineHeight: 1.16,
+        fontFamily: paper ? paperFont : fonts[theme.typography?.titleFont] || fonts.sans,
+        fontWeight: 900, color: fg, transform: 'skewX(-7deg) scaleX(.74)',
+        WebkitTextStroke: `${size * .16}px ${cap.bg || edge}`, paintOrder: 'stroke fill',
+        filter: `drop-shadow(0 ${size * .05}px ${size * .055}px #0009)`}}>{content}</span>
+    </div>;
+  }
   return <div style={{position: 'absolute', left: '8%', right: '8%',
     ...position, fontSize: (paper ? 44 : comic ? 47 : 42) * unit, lineHeight: 1.2, textAlign: 'center',
     fontWeight: paper ? 700 : 740, fontFamily: paper ? paperFont : collage ? fonts.serif : fonts.sans, color: fg}}>
@@ -336,6 +360,6 @@ export function ReplicaCaption({project, scene, cue}) {
       background: outline || theatrical ? 'none' : `${cap.bg || theme.palette.ink}${cap.variant === 'minimal' ? 'b8' : comic ? 'ee' : ''}`,
       borderRadius: collage ? 0 : comic ? 15*unit : cap.variant === 'pill' ? 999 : 5, boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone',
       WebkitTextStroke: outline ? `${5 * unit}px ${edge}` : undefined,
-      paintOrder: 'stroke fill'}}>{cue.text}</span>
+      paintOrder: 'stroke fill'}}>{content}</span>
   </div>;
 }

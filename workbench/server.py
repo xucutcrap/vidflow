@@ -12,13 +12,12 @@ import traceback
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from .contracts import can_resume
-from .cover_design import CoverServiceError, MAX_REQUEST_BYTES, image_connection, image_service_info
 from .douyin import DouyinLibrary
 from .frontend import WEB, build_web, frontend_version, static_file, watch_web
 from .jobs import Conflict, Jobs, UPLOADED_VOICE, VOICE_CATALOG
 from .model_provider import ModelProvider
 from .production import Production, ROOT
-from .projects import Projects, public_reference_evidence
+from .projects import Projects
 from . import creative_provider, recording
 from .publication import COVER_FORMATS, COVER_NAME, cover_revision, current_cover, format_cover, publication_package
 from .recording import UploadTooLarge
@@ -115,9 +114,6 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     for module in ("script", "storyboard", "reference"):
                         provider = model_provider if module == "script" else model_provider.module(module)
                         models.update(provider.public().get("visibleModels") or [])
-                    cover = image_service_info(model_provider).get("model")
-                    if cover:
-                        models.add(cover)
                     return self.json(200, {"rates": jobs.ledger.rates(), "models": sorted(models)})
                 if parts == ["api", "usage"]:
                     query = {k: values[0] for k, values in parse_qs(url.query).items()}
@@ -169,8 +165,6 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     return self.json(200, config)
                 if parts == ["api", "voice-provider"]:
                     return self.json(200, model_provider.voice_public())
-                if parts == ["api", "cover-provider"]:
-                    return self.json(200, image_service_info(model_provider))
                 if parts == ["api", "voice-catalog"]:
                     return self.json(200, VOICE_CATALOG)
                 if parts == ["api", "douyin", "config"]:
@@ -194,10 +188,6 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     style_id, extension = os.path.splitext(parts[1])
                     if style_id in STYLES and extension == ".webp":
                         return self.send_file(WEB / "style-previews" / parts[1])
-                if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "reference-evidence":
-                    jobs.read(parts[2])
-                    profile = jobs._read_optional(parts[2], "reference-style.json") or {}
-                    return self.json(200, public_reference_evidence(profile, jobs.root.parent))
                 if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "source":
                     job = jobs.read(parts[2])
                     source = jobs._read_optional(parts[2], "source-text.json") if job.get("sourceType") == "text" else None
@@ -234,7 +224,7 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                         package = publication_package(jobs.folder(job["id"]), job)
                     except (OSError, subprocess.SubprocessError, KeyError, StopIteration):
                         return self.json(500, {"error": "暂时无法读取成片信息。"})
-                    return self.json(200, {**package, "imageService": image_service_info(model_provider)})
+                    return self.json(200, package)
                 if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] in ("narration-original.wav", "narration-enhanced.wav"):
                     job = jobs.read(parts[2])
                     if job.get("productionMode") != UPLOADED_VOICE or not job.get("voiceFull"):
@@ -280,20 +270,18 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                 if self.headers.get("Origin") not in (None, f"http://{host}") or self.headers.get_content_type() != "application/json":
                     return self.json(403, {"error": "请从工作台提交操作。"})
                 length = int(self.headers.get("Content-Length", 0))
-                cover_request = len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "cover"
                 analysis_request = (len(parts) == 6 and parts[:3] == ["api", "douyin", "downloads"]
                                     and parts[4] == "analysis" and parts[5] in ("refine", "rewrite"))
                 limit = (
-                    MAX_REQUEST_BYTES if cover_request
-                    else 8_000_000 if parts == ["api", "jobs"] or (len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] in ("actions", "draft", "alignment", "illustration"))
+                    8_000_000 if parts == ["api", "jobs"] or (len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] in ("actions", "draft", "alignment"))
                     else 1_000_000 if parts[:2] == ["api", "projects"]
                     else 128_000 if parts[:2] == ["api", "douyin"]
                     else 16_000
                 )
                 if not 1 <= length <= limit:
                     raise ValueError("提交的内容为空或超出大小限制。")
-                if cover_request or analysis_request:
-                    self.connection.settimeout(130 if analysis_request else 30)
+                if analysis_request:
+                    self.connection.settimeout(130)
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict):
                     raise ValueError("请求数据格式错误。")
@@ -307,28 +295,13 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     if parts[3] in ("edits", "runs", "cancel", "plans"):
                         if parts[3] == "plans":
                             data["target"] = "plan"
-                        ref_id = data.get("referenceId") if parts[3] == "runs" and data.get("target") in ("generate", "generate_video") else None
+                        ref_id = data.get("referenceId") if parts[3] == "runs" and data.get("target") == "generate" else None
                         profile = selected_reference(data, ref_id)
                         return self.json(200, projects.mutate(parts[2], parts[3], data, reference_profile=profile))
                 if parts == ["api", "usage", "rates"]:
                     return self.json(200, jobs.ledger.add_rate(data))
                 if parts == ["api", "usage", "confirm"]:
                     return self.json(200, jobs.ledger.confirm(data))
-                if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "illustration":
-                    return self.json(201, jobs.generate_illustration(parts[2], data))
-                if cover_request:
-                    return self.json(200, jobs.design_cover(parts[2], data))
-                if parts == ["api", "cover-provider"]:
-                    with model_provider.lock:
-                        fallback = None
-                        if not data.get("apiKey"):
-                            try:
-                                base_url, key, _ = image_connection(model_provider)
-                                fallback = {"baseUrl": base_url, "apiKey": key}
-                            except ValueError:
-                                pass
-                        model_provider.save_image_connection(data, fallback)
-                    return self.json(200, image_service_info(model_provider))
                 if parts == ["api", "douyin", "resolve"]:
                     return self.json(200, douyin.resolve_preview(data.get("input", "")))
                 if parts == ["api", "douyin", "downloads"]:
@@ -414,8 +387,6 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                 self.json(404, {"error": "没有找到这个任务或产物。"})
             except Conflict as error:
                 self.json(409, {"error": str(error)})
-            except CoverServiceError as error:
-                self.json(502, {"error": str(error)})
             except UploadTooLarge as error:
                 self.json(413, {"error": str(error)})
             except ValueError as error:

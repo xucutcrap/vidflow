@@ -1,6 +1,5 @@
 import React from 'react';
 import {Button, Checkbox, Input, InputNumber, Select} from 'antd';
-import {ArtworkOption} from './artwork';
 import {Icon} from './ui';
 import {VisualChoice, videoPresets} from './video-styles';
 import {missingReference} from './reference-evidence.mjs';
@@ -28,9 +27,6 @@ export function NewProjectWorkspace(props) {
   const {entry, setEntry, idea, setIdea, movie, setMovie, audio, setAudio, sourceType, setSourceType, sourceText, setSourceText,
     url, setUrl, onSubmit, busy, error, clearError, onOpenSettings, scriptBrief, setScriptBrief} = props;
   const {ratio, setRatio, seconds, setSeconds, music, setMusic, visual, setVisual, styleOptions} = props;
-  const [artwork, setArtwork] = React.useState(null);
-  const [external, setExternal] = React.useState(false);
-  const useExternal = !!props.provider?.generators?.video && external;
   const limits = props.provider?.recordingLimits;
   const audioFormats = limits?.audioFormats || ['.mp3', '.wav', '.m4a', '.aac', '.flac'];
   const [drag, setDrag] = React.useState(false);
@@ -66,7 +62,7 @@ export function NewProjectWorkspace(props) {
       onOpenSettings();
       return;
     }
-    if (!disabled) onSubmit(isIdea ? {prompt: idea, seconds, music, ratio, ...visual, ...(!useExternal && artwork ? {artwork} : {}), external:useExternal, autoProduce:true} : {});
+    if (!disabled) onSubmit(isIdea ? {prompt: idea, seconds, music, ratio, ...visual, autoProduce:true} : {});
   }
   function choose(file) {
     if (file) {
@@ -75,7 +71,7 @@ export function NewProjectWorkspace(props) {
       clearError();
     }
   }
-  const needsModel = isIdea && !useExternal && props.provider && (!props.provider.hasApiKey || !props.provider.visibleModels?.length);
+  const needsModel = isIdea && props.provider && (!props.provider.hasApiKey || !props.provider.visibleModels?.length);
   const action = needsModel ? '先配置生成模型' : isIdea ? '生成动画' : audioEntry ? '上传并识别录音'
     : video ? '导入视频并识别口播' : article ? '准备口播稿' : '使用这份讲稿';
   const [preview, setPreview] = React.useState('');
@@ -110,18 +106,14 @@ export function NewProjectWorkspace(props) {
             if (next.ratio && next.ratio !== before.ratio) setRatio(next.ratio);
             if (next.music !== undefined && next.music !== before.music) setMusic(next.music);
           }} placeholder="描述你想做的动画。例如，用深蓝色背景演示月相变化，展示阳光照亮月球的过程。"/>
-          <VisualChoice {...styleOptions} value={visual} onChange={choice => {setVisual(choice); setArtwork(null);}} disabled={busy}/>
-          {!useExternal && (visual.referenceId || videoPresets[visual.stylePresetId]?.examples) &&
-            <ArtworkOption value={artwork} change={setArtwork} disabled={busy} openSettings={props.openImageSettings}/>}
+          <VisualChoice {...styleOptions} value={visual} onChange={setVisual} disabled={busy}/>
+          <small className="wb-muted-copy">Vibe Motion · 程序化矢量绘图 + 参数化动画</small>
           <div className="vf-line vf-options">
             <label>画幅 <Select aria-label="画幅" disabled={busy} value={ratio} onChange={setRatio}
               options={[{value:'9:16',label:'竖屏 9:16'}, {value:'16:9',label:'横屏 16:9'}, {value:'1:1',label:'方形 1:1'}]}/></label>
             <label>时长 <InputNumber disabled={busy} aria-label="动画时长" min={2} max={180} precision={0}
               value={seconds} onChange={setSeconds} suffix="秒"/></label>
             <Checkbox disabled={busy} checked={music} onChange={e => setMusic(e.target.checked)}>加入内置配乐</Checkbox>
-            {props.provider?.generators?.video && <label>生成方式 <Select aria-label="生成方式" value={useExternal ? 'external':'animation'}
-              onChange={id => setExternal(id === 'external')} disabled={busy}
-              options={[{value:'animation',label:'可编辑动画'}, {value:'external',label:'外部视频服务'}]}/></label>}
             <Button type="link" onClick={onOpenSettings}>模型设置</Button>
           </div>
         </> : audioEntry ? <>
@@ -165,7 +157,7 @@ export function NewProjectWorkspace(props) {
         </>}
         {!isIdea && chosenReference}
         <div className="vf-line vf-end">
-          {isIdea && <small>{useExternal ? '由外部服务生成整段视频，无法逐镜修改。' : '模型将生成无旁白的二维动画并导出 MP4，可继续对话修改。模型调用可能收费。'}</small>}
+          {isIdea && <small>将生成无旁白动画并导出 MP4，可继续对话修改。分镜模型调用可能收费。</small>}
           {(error || movieError || audioError) && <p role="alert" className="inline-error">{error || movieError || audioError}</p>}
           <Button type="primary" size="large" htmlType="submit" loading={busy} disabled={disabled}>{action}</Button>
         </div>

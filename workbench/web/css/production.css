@@ -890,8 +890,8 @@
 
 .wb-sample-captions {
   padding: 10px 14px;
-  background: var(--graphite-panel);
-  border-top: 1px solid var(--graphite-border);
+  background: var(--surface-alt);
+  border-top: 1px solid var(--edge);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -911,17 +911,17 @@
   gap: 5px;
   padding: 3px 8px;
   border-radius: 5px;
-  border: 1px solid var(--graphite-border);
-  background: var(--graphite-elevated);
-  color: var(--graphite-text);
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 11.5px;
 }
 
 .wb-sample-caption-chip:hover,
 .wb-sample-caption-chip.is-active {
-  border-color: var(--amber);
-  background: rgba(230, 157, 53, 0.18);
-  color: #fff;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .wb-monitor-placeholder {
@@ -932,35 +932,35 @@
   flex-direction: column;
   justify-content: center;
   gap: 10px;
-  background: radial-gradient(circle at top, var(--graphite-elevated), var(--graphite));
-  color: var(--graphite-text);
+  background: var(--surface-alt);
+  color: var(--ink);
   text-align: left;
 }
 
 .wb-placeholder-kicker {
   font-size: 11px;
   font-weight: 700;
-  color: var(--amber);
+  color: var(--accent);
   letter-spacing: 0.04em;
 }
 
 .wb-placeholder-spoken {
   font-size: 15px;
   line-height: 1.65;
-  color: #fff;
+  color: var(--ink);
 }
 
 .wb-placeholder-takeaway {
   font-size: 12.5px;
-  color: var(--graphite-muted);
+  color: var(--muted);
   line-height: 1.5;
 }
 
 .wb-monitor-warn {
   padding: 7px 14px;
-  background: #3a2b17;
-  border-top: 1px solid #6b4b1e;
-  color: #f9d89c;
+  background: var(--amber-soft);
+  border-top: 1px solid var(--amber-border);
+  color: var(--amber-text);
   font-size: 12px;
 }
 

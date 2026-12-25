@@ -103,6 +103,7 @@
   }
 
   .wb-monitor-well {
+    flex: none;
     height: min(62dvh, 520px);
   }
 

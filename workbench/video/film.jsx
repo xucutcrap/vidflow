@@ -101,7 +101,7 @@ export function FilmFrame({project, narrationUrl, assetBase, hostUrl, frame, aud
       </AbsoluteFill>
     </AbsoluteFill> : visual}
     {live && <LiveHost {...{project, frame, hostUrl, audit, hostBox}}/>}
-    {cue && (replica ? <ReplicaCaption cue={cue} project={project} scene={active}/> : live ? <LiveCaption cue={cue}/> :
+    {cue && (replica ? <ReplicaCaption cue={cue} project={project} scene={active} frame={frame}/> : live ? <LiveCaption cue={cue}/> :
       commercial || cinematicExplainer ? <CommercialCaption cue={cue} referenceTheme={project.referenceTheme}/> : explainer ? <ExplainerCaption cue={cue} theme={project.referenceTheme}/> : <div style={{position: 'absolute', left: 90, right: 90, bottom: 150,
       textAlign: 'center', fontSize: 50, lineHeight: 1.35, fontWeight: 650}}>
       <span data-layout-caption style={{background: palette?.caption ?? '#fffaf1', padding: '10px 20px', borderRadius: 7, boxDecorationBreak: 'clone'}}>{cue.text}</span>

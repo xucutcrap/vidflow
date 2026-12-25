@@ -114,8 +114,10 @@ def annotate_text(folder, evidence, progress_cb=None):
     observations = [[] for _ in segments]
     for start in range(0, len(sequence), _BATCH):
         if progress_cb:
+            end = min(start + _BATCH, len(sequence))
+            current = f"{start + 1} 至 {end}" if end > start + 1 else str(end)
             progress_cb(52 + round(3 * start / len(sequence)),
-                        f"本机定位画面文字 {start+1}–{min(start+_BATCH, len(sequence))} / {len(sequence)}…")
+                        f"共抽取了 {len(sequence)} 张画面，正在检查第 {current} 张里的文字位置。")
         batch = [(i, frame["time"], path) for i, frame in sequence[start:start+_BATCH]
                  if (path := _verified(folder, frame))]
         if not batch:

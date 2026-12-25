@@ -48,7 +48,7 @@ export function observeUsage(session, model, file) {
     }
     if (event.type === 'message_end' && event.message.role === 'assistant') {
       const msg = event.message;
-      const ok = !['error', 'aborted'].includes(msg.stopReason);
+      const ok = !['error', 'aborted', 'length'].includes(msg.stopReason);
       if (!observed && !pending) begin();
       end({ok, model: msg.model, request_id: msg.responseId, usage: msg.usage,
         error: ok ? undefined : msg.stopReason});

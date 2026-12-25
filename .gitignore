@@ -15,5 +15,6 @@ __pycache__/
 /qa/
 /public/
 /examples/
-/tests/
+/tests/*
+!/tests/test_vibe_motion.py
 /docs/

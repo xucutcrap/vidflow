@@ -12,7 +12,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from workbench import collage
-from workbench.replica import caption_boundary
+from workbench.replica import caption_boundary, is_text_shadow
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -240,6 +240,9 @@ def main():
                         center = visual['direction'].get('captionY') if directed and visual else None
                         for kind, text, parts in inspect(boxes, width, height, caption_safe,
                                                          caption_center=center, include_parts=True):
+                            if (kind == '文字重叠' and visual
+                                    and is_text_shadow(visual.get('replicaVisuals'), beat, parts)):
+                                continue
                             key = (scene, kind, text, beat, parts)
                             if key not in problems:
                                 problems[key] = {'scene': scene, 'frame': frame, 'seconds': round(frame / project['fps'], 3), 'problem': kind, 'text': text}

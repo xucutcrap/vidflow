@@ -73,19 +73,16 @@
   min-width: 0;
 }
 .wb-direction small, .wb-style-review small { color: var(--muted); font-size: 12px; }
-.wb-illustration {
-  background: var(--surface-alt);
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
+.wb-film-style {
+  display: grid;
+  gap: 4px;
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--edge-soft);
 }
-.wb-illustration img {
-  display: block;
-  max-width: 100%;
-  max-height: 300px;
-  border-radius: var(--radius-sm);
-  margin-bottom: 8px;
-}
-.wb-illustration img.wb-illustration-guide { max-height: 96px; }
+.wb-film-style strong { color: var(--accent); }
 .wb-direction-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); gap: 10px; }
 .wb-camera-grid {
   display: grid;
@@ -109,7 +106,3 @@
 .wb-style-issues > div { padding-block: 4px; }
 .wb-style-issues > div[data-level="block"] { color: var(--rust); }
 .wb-style-issues button.text-button { margin-right: 6px; padding: 0; min-height: 0; font-size: inherit; }
-.wb-artwork { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; text-align: left; }
-.wb-artwork summary { cursor: pointer; font-weight: 600; }
-.wb-artwork[open] summary { margin-bottom: 8px; }
-.wb-artwork p { margin: 6px 0; }

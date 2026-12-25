@@ -11,7 +11,7 @@ const labels = {
   first:'首次执行', manual:'手动重试', auto:'自动重试', redo:'主动重做', resume:'继续制作',
   review:'待审核', paused:'已暂停', running:'进行中', queued:'排队中', failed:'失败', cancelled:'已取消',
   ok:'完成', interrupted:'中断', completed:'已完成', unknown:'待核实', confirmed:'已确认', estimated:'估算',
-  previewing:'试听', generating:'合成配音', text_generating:'文本分镜', art_generating:'连续插画', sample_generating:'关键镜头',
+  previewing:'试听', generating:'合成配音', text_generating:'文本分镜', sample_generating:'关键镜头',
   visual_generating:'全片绘制', scene_redo:'重画镜头', preparing:'预检', transcribing:'本机转写', analyzing:'人物分析',
   text_review:'编辑分镜', sample_review:'审核关键镜', key_setup:'选择关键镜', text_setup:'准备分镜',
   preview_ready:'确认试听', full_ready:'确认配音', complete:'完成', input:'输入', output:'输出',

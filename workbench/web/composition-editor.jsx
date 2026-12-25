@@ -4,7 +4,6 @@ import {Player} from '@remotion/player';
 import {Film} from '../video/film';
 import {request, uploadFile} from './api';
 import {Icon} from './ui';
-import {ArtworkOption} from './artwork';
 import {VisualChoice} from './video-styles';
 import {ShotDirection, StyleReview} from './shot-direction';
 
@@ -157,7 +156,6 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
   const [musicPrompt,setMusicPrompt] = useState('');
   const [playhead,setPlayhead] = useState(0);
   const [pending,setPending] = useState(false);
-  const [artwork, setArtwork] = useState(null);
   const [dirty,setDirty] = useState(false);
   const [error,setError] = useState('');
   const picker = useRef(null);
@@ -223,14 +221,14 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
     edit.op === 'clip.remove' ? '移除片段' : edit.op === 'duck' ? '调整人声避让' : '调整切点';
   return <section className="wb-workspace mix-studio" aria-label="视频编辑">
     <div className="mix-toolbar">
-      <div className="vf-line"><strong>{job.sourceType==='idea'?'创意动画':'视频配乐'}</strong>
+      <div className="vf-line"><strong>{job.sourceType==='idea'?'Vibe Motion':'视频配乐'}</strong>
         <small>{comp.direction?.name && comp.direction.name+' · '}v{job.revision}{frames ? '　'+seconds(frames)+' 秒' : ''}</small>
         <button className="text-button" disabled={busy || dirty || !comp.parent || (comp.prompt && comp.parent === 1)} onClick={() =>
           submit(() => post('edits',{restore:comp.parent, undo:true}))}>撤销</button></div>
       <div className="vf-line">
-        {job.sourceType === 'idea' && !needsArt && <VisualChoice {...styleOptions} saved={comp.direction} allowArtwork={!comp.movie}
+        {job.sourceType === 'idea' && !needsArt && <VisualChoice {...styleOptions} saved={comp.direction}
           disabled={busy || dirty} actionError={error} regenerateNote="用新风格生成并导出一版。可以从已导出版本下载或恢复之前的作品。"
-          onRegenerate={choice => run(comp.movie ? 'generate_video' : 'generate', {...choice, autoExport:true})}/>}
+          onRegenerate={choice => run('generate', {...choice, autoExport:true})}/>}
         <button className="secondary" disabled={!canRender || busy} onClick={() => run('preview')}><Icon name="play" size={15}/>合成预览</button>
         <button className="primary" disabled={!canRender || busy} onClick={() => run('export')}>导出新版本</button>
       </div>
@@ -257,12 +255,8 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
               {needsArt && <>
                 <span>{seconds(frames)} 秒 · {canvas.width} × {canvas.height} · 无口播</span>
                 {!busy && <>
-                {(comp.direction?.version === 3 || comp.direction?.legacySnapshot) &&
-                  <ArtworkOption value={artwork} change={setArtwork} disabled={busy} openSettings={() => onSettings('cover')}/>}
-                <button className="secondary" disabled={busy} onClick={() => run('generate',{autoExport:true, artwork})}>生成动画</button>
-                {job.generators.video && <button className="secondary" disabled={busy}
-                  onClick={() => run('generate_video',{autoExport:true})}>使用外部视频生成服务</button>}
-                <small>生成动画会调用分镜模型规划并逐镜绘制。生成服务费用待核实。</small></>}
+                <button className="secondary" disabled={busy} onClick={() => run('generate',{autoExport:true})}>生成动画</button>
+                <small>全片使用程序化矢量绘图和参数化动画。</small></>}
                 <button className="wb-ghost-btn" onClick={() => onSettings('storyboard')}>分镜模型设置</button>
               </>}
             </div>}
@@ -343,7 +337,7 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
               <Select aria-label="选择镜头" value={shot} disabled={editingLocked} onChange={i => {setShot(i); seek(shots[i].start);}}
                 options={shots.map((s,i) => ({value:i,label:`第 ${i+1} 镜 · ${seconds(s.start)}–${seconds(s.end)} 秒`}))}/>
               <p>{shots[shot].brief}</p>
-              <ShotDirection job={job} scene={shots[shot]} assets={Object.values(comp.artAssets || {})}/>
+              <ShotDirection scene={shots[shot]}/>
               <textarea aria-label="重绘要求" placeholder="只重绘这一镜，保留其余镜头" maxLength={1000} value={instruction}
                 onChange={e => setInstruction(e.target.value)}/>
               <button className="primary" disabled={!instruction.trim()} onClick={() => run('redraw',{index:shot,instruction,autoExport:true})}>调用模型重绘本镜</button>

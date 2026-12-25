@@ -377,11 +377,11 @@ export function TimelineReview({job, busy, onAction, onRewind, styleOptions, act
         </div>
       </aside>
 
-      {/* Center: Dark graphite monitor well + 9:16 Remotion Player */}
+      {/* Center: preview at the project's aspect ratio */}
       <section className="wb-monitor-column" aria-label="成片监看区">
         <div className="wb-monitor-bar">
           <div className="wb-monitor-meta">
-            <span className="wb-badge-dark">
+            <span className="wb-monitor-badge">
               {replica ? '全片审片' : explainer ? 'AI 科普审片' : commercial ? '商业片审片' : '旧版画面审片'}
             </span>
             <span className="wb-monitor-shot-label">
@@ -399,8 +399,7 @@ export function TimelineReview({job, busy, onAction, onRewind, styleOptions, act
         </div>
 
         <div className="wb-monitor-well">
-          {watchable ? <div className="wb-monitor-frame"
-            style={width >= height ? {aspectRatio: `${width} / ${height}`, height: 'auto', width: '100%'} : undefined}>
+          {watchable ? <div className="wb-monitor-frame" style={{'--monitor-ratio': width / height}}>
             <Player
               ref={setPlayerInstance}
               component={live ? HostEditingFilm : Film}
@@ -613,7 +612,7 @@ export function TimelineReview({job, busy, onAction, onRewind, styleOptions, act
                 <label className="wb-field-label" htmlFor="redo-all-feedback">整套分镜修改意见</label>
                 <textarea id="redo-all-feedback" rows={2} maxLength={500} value={boardFeedback}
                   placeholder="例如：整体节奏更紧凑，强化具体数据变化" onChange={event => setBoardFeedback(event.target.value)}/>
-                <p className="wb-secondary-warn">会重做全部镜头，完成后需要重新审核关键镜头。</p>
+                <p className="wb-secondary-warn">会按修改意见重新生成全片分镜。</p>
                 <button type="button" className="secondary" disabled={busy}
                   onClick={() => onAction('redo_storyboard', {feedback: boardFeedback})}>提交并整套重做</button>
               </div>}
@@ -631,7 +630,7 @@ export function TimelineReview({job, busy, onAction, onRewind, styleOptions, act
       </aside>
     </div>
 
-    {/* Bottom dark timeline deck: Transport controls + Time ruler + Shot track + Caption track + Amber playhead */}
+    {/* Playback controls and timeline */}
     <section className="wb-timeline-deck" aria-label="时间线与走带控制">
       <div className="wb-transport-bar">
         <div className="wb-transport-controls">

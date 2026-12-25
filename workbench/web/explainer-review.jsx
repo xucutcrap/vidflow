@@ -1,15 +1,15 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Select} from 'antd';
 import {ProjectRestyle, VisualChoice} from './video-styles';
-import {ArtworkOption, artworkPlan} from './artwork';
-import {ShotDirection, ShotIllustration, StyleReview} from './shot-direction';
-import {assetLabel, drawingLabels, missingReference, newDirection, sampleIndices} from './reference-evidence.mjs';
+import {ShotDirection, StyleReview} from './shot-direction';
+import {assetLabel, missingReference, newDirection, sampleIndices, storyboardScenes} from './reference-evidence.mjs';
 import {SkeletonLines, SkeletonMedia, effortOptions, selectClassNames} from './ui';
 import {Player} from '@remotion/player';
 import {Film} from '../video/film';
 import {liveMediaProps, useTranscript} from './recording-review';
 import {HostEvents, HostPreferences, hostFeedback, storyboardEvents} from './host-events';
 import {HostBackground} from './host-background';
+import {storyboardConnectionError} from './workflow';
 import {currentScenarioVisuals} from '../video/replica';
 import {replaceCharacter, suggestedCharacter} from './character-replacement.mjs';
 import {
@@ -364,11 +364,11 @@ function KeyShotWorkspace({job, onAction, locked, onSelectShot, restyle}) {
         </div>
       </aside>
 
-      {/* Center: Dark Monitor with Sample Player or Pending Brief */}
+      {/* Sample player or pending brief */}
       <section className="wb-monitor-column" aria-label="关键镜头试看">
         <div className="wb-monitor-bar">
           <div className="wb-monitor-meta">
-            <span className="wb-badge-dark">{showingSample && sampleShots.length > 1
+            <span className="wb-monitor-badge">{showingSample && sampleShots.length > 1
               ? `连续试看 · 第 ${sampleShots[0] + 1}–${sampleShots.at(-1) + 1} 镜`
               : showingSample ? `当前样片：第 ${sample.sceneIndex + 1} 镜` : `第 ${choice + 1} 镜`}</span>
             <span className="wb-monitor-shot-label">
@@ -390,7 +390,7 @@ function KeyShotWorkspace({job, onAction, locked, onSelectShot, restyle}) {
 
         <div className="wb-monitor-well">
           {showingSample && samplePlayerInputProps ? <div className="wb-monitor-frame"
-            style={timeline.width ? {aspectRatio: `${timeline.width} / ${timeline.height}`, height: 'auto', width: '100%'} : undefined}>
+            style={{'--monitor-ratio': (timeline.width || 1080) / (timeline.height || 1920)}}>
             <Player ref={samplePlayer}
               key={`${sample.sceneIndex}:${job.version}`}
               component={Film}
@@ -442,7 +442,7 @@ function KeyShotWorkspace({job, onAction, locked, onSelectShot, restyle}) {
             </button>)}
           </div>}
           {showingSample && <StyleReview review={timeline.styleReview} firstIndex={sampleShots[0]} onSelect={inspectSample}/>}
-          <ShotDirection job={job} scene={selectedScene} assets={job.evidence}/>
+          <ShotDirection scene={selectedScene} assets={job.evidence}/>
           <div className="wb-inspector-section">
             <div className="wb-field-label">镜头标题与目标</div>
             <h3 className="wb-inspector-heading">{selectedScene.title}</h3>
@@ -553,13 +553,17 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
   const {transcript, error: transcriptError} = useTranscript(job, live && !producing);
   const words = useMemo(() => transcript?.segments.flatMap(item => item.words) || [], [transcript]);
   const draftStorageKey = `video-factory.explainer.${job.id}`;
-  const serverScenes = job.storyboardText?.scenes || emptyList;
+  // Evidence is refreshed on every poll. Only a new board should restart auto-alignment.
+  const serverScenes = useMemo(() => storyboardScenes(job.storyboardText?.scenes || emptyList),
+    [job.storyboardText?.scenes]);
   const serverHost = job.storyboardText?.hostEvents || emptyList;
   // Follow saved changes on other tabs until this editor has actual local edits.
   const [localBoard, setLocalBoard] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(draftStorageKey) || 'null');
-      if (saved?.version === job.version && Array.isArray(saved.scenes)) return saved;
+      if (saved?.version === job.version && Array.isArray(saved.scenes)) {
+        return {...saved, scenes: storyboardScenes(saved.scenes, job.evidence)};
+      }
     } catch {}
     return null;
   });
@@ -576,7 +580,6 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
   const direction = live ? hostFeedback(preferences, feedback) : feedback;
   const [uploaded, setUploaded] = useState([]);
   const [uploading, setUploading] = useState(false);
-  const [illustrating, setIllustrating] = useState(false);
 
   // Alignment state (strictly read-only POST /api/jobs/{id}/alignment)
   const [alignment, setAlignment] = useState(null);
@@ -602,11 +605,11 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
     if (scenes.length > 0 && index >= scenes.length) setIndex(scenes.length - 1);
   }, [scenes.length, index]);
 
-  const locked = busy || uploading || illustrating || job.status !== 'review' || readOnly;
+  const locked = busy || uploading || job.status !== 'review' || readOnly;
   const hostOptions = live && <HostPreferences values={preferences} onChange={setPreferences}
     disabled={locked} excess={direction.length - 500}/>;
   const assets = useMemo(
-    () => [...new Map([...(job.evidence || []), ...uploaded].map(item => [item.id, item])).values()],
+    () => [...new Map([...(job.evidence || []), ...uploaded].filter(a => !a.generated).map(item => [item.id, item])).values()],
     [job.evidence, uploaded],
   );
   const editing = phase === 'text_review';
@@ -784,7 +787,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
   }
 
   // Key shot selection & sample review phase
-  if (['key_setup', 'sample_generating', 'sample_review'].includes(phase) && job.storyboardText) {
+  if (['key_setup', 'sample_generating', 'sample_review'].includes(phase) && !job.produceAll && job.storyboardText) {
     return <KeyShotWorkspace job={job} onAction={(action, details) => {
       if (action === 'approve_key_sample' && job.keySample) setIndex(job.keySample.sceneIndex);
       return onAction(action, details);
@@ -795,27 +798,46 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
   // Generating / non-editing phase
   if ((!editing && phase !== 'text_setup' && !producing) || (producing && !boardScenes.length)) {
     const phaseCopy = {
-      art_generating: '正在按分镜绘制并绑定连续插画…',
-      text_generating: '正在根据已确认口播和导演要求设计分镜…',
-      sample_generating: '正在制作并自动检查关键镜头试看…',
-      visual_generating: '已锁定审核通过的关键镜头，正在逐镜制作其余镜头…',
+      text_generating: '正在根据口播设计分镜',
+      sample_generating: '正在检查代表镜头的构图与动作…',
+      visual_generating: '正在制作全片动画…',
       scene_redo: '正在重新设计指定镜头并校验画面…',
     };
+    const stopped = ['paused', 'cancelled'].includes(job.status);
+    const planning = phase === 'text_generating';
+    const analyzing = planning && job.status === 'running' && !!job.referenceDetail;
+    const connectionError = storyboardConnectionError(job);
+    const statusTitle = {
+      paused: '任务已暂停',
+      cancelled: '任务已取消',
+      queued: '正在排队',
+      failed: planning ? '分镜生成失败' : '当前步骤未完成',
+    }[job.status];
     return <section className="wb-workspace wb-working-workspace">
       <div className="wb-working-card">
-        <span className="wb-pill wb-pill-accent">{job.matchStyle ? '跟随创意' : job.referenceProfile?.kind ? job.referenceProfile.name
-          : job.referenceProfile ? '参考片风格' : job.scenario.label}</span>
-        <h2>{job.progressText || phaseCopy[phase] || '正在处理分镜…'}</h2>
+        <h2>{statusTitle || job.progressText || phaseCopy[phase] || '正在处理分镜…'}</h2>
+        {analyzing ? <>
+          <p>分析完成后，工作台会参考视频里的文字排版、配色和剪辑节奏，自动为你的口播设计分镜。</p>
+          <p className="wb-working-detail" role="status">{job.referenceDetail}</p>
+        </> : planning && job.status === 'running' && <p>分镜生成后，你可以逐镜查看画面内容，修改后再制作视频。</p>}
         {working && typeof job.progress === 'number' && <div className="wb-working-progress">
           <progress max="100" value={job.progress} aria-label="分镜制作进度"/>
           <span className="wb-mono">{job.progress}%</span>
         </div>}
-        {job.status === 'failed' && <div className="wb-working-actions">
-          <button type="button" className="primary" disabled={busy} onClick={() => onAction('retry')}>重试当前步骤</button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => onAction('return_style')}>返回分镜编辑</button>
+        {job.status === 'failed' && job.error && <>
+          <p className="inline-error" role="alert">{connectionError || job.error}</p>
+          {connectionError && <details className="wb-working-error"><summary>技术详情</summary>{job.error}</details>}
+        </>}
+        {(stopped || job.status === 'failed') && <div className="wb-working-actions">
+          {job.status === 'failed' && <button type="button" className="primary" disabled={busy} onClick={() => onAction('retry')}>
+            {planning ? '重新生成分镜' : '重试当前步骤'}
+          </button>}
+          {stopped && job.canResume && <button type="button" className="primary" disabled={busy} onClick={() => onAction('resume')}>继续制作</button>}
+          <button type="button" className="secondary" disabled={busy} onClick={() => onAction('return_style')}>
+            {planning && !job.storyboardText ? '返回分镜设置' : '返回分镜编辑'}
+          </button>
         </div>}
-        {(actionError || (job.status === 'failed' && job.error)) &&
-          <p className="inline-error" role="alert">{actionError || job.error}</p>}
+        {actionError && <p className="inline-error" role="alert">{actionError}</p>}
       </div>
     </section>;
   }
@@ -868,9 +890,9 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
             <span className="wb-pane-title">分镜设置</span>
           </div>
           {styleChoice}
-          <small className="wb-muted-copy">可直接用「跟随创意」生成分镜，也可以先选风格。</small>
+          <small className="wb-muted-copy">Vibe Motion · 程序化矢量绘图 + 参数化动画</small>
           {(visual.referenceId || (!visual.autoStyle && !visual.stylePresetId && job.referenceProfile && !job.referenceProfile.kind)) &&
-            <small className="wb-muted-copy">参考画风和节奏。需要引导角色时，默认用同画风的原创卡通小人。可在画面要求里指定其他形象。</small>}
+            <small className="wb-muted-copy">全片沿用参考片的画风和节奏，按本次口播安排动作与切镜。</small>}
           {hostOptions}
           <label className="wb-field">
             <span>{live ? '想用动画强调什么？（可选）' : '画面要求（可选）'}</span>
@@ -899,11 +921,9 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
   const selectedScene = boardScenes[index] || boardScenes[0];
   const currentScene = producing ? {...selectedScene, ...currentShot?.edits} : selectedScene;
   const directed = !!currentScene.direction;
-  const artwork = artworkPlan(scenes, assets);
-  const pendingArt = new Set(artwork.pending);
   const missingAssetIndex = boardScenes.findIndex(scene => scene.direction?.needs?.length);
   const isEvidence = currentScene.shotType === 'evidence';
-  const originals = assets.filter(asset => !asset.generated);
+  const originals = assets;
   const selectedAsset = originals.find(item => item.id === currentScene.assetId);
   const embedded = currentScene.direction?.assetIds || [];
   const canUseOriginal = embedded.length === 0 ||
@@ -929,6 +949,10 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
           <span className="wb-mono wb-muted">{producing ? `${job.savedShots?.count ?? 0}/${boardScenes.length} 镜已保存` : `${boardScenes.length} 镜`}</span>
         </div>
 
+        <div className="wb-film-style">
+          <strong>Vibe Motion</strong>
+          <span>{job.referenceProfile?.id && !job.referenceProfile.kind ? '全片参考风格' : '全片风格'} · {job.referenceProfile?.name || '跟随创意'}</span>
+        </div>
         <nav className="wb-rail-list" aria-label="镜头切换">
           {boardScenes.map((scene, i) => {
             const aligned = alignedScenes?.[i];
@@ -938,7 +962,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
             const timing = job.storyboardText?.timing?.[i];
             return <button key={i} type="button"
               className={`wb-rail-item${index === i ? ' is-active' : ''}${hasErr ? ' is-error' : ''}`}
-              aria-pressed={index === i} disabled={illustrating}
+              aria-pressed={index === i}
               onClick={() => setIndex(i)}>
               <div className="wb-rail-item-top">
                 <span className="wb-shot-num wb-mono">{String(i + 1).padStart(2, '0')}</span>
@@ -947,13 +971,12 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
                     : aligned ? formatShortSeconds(aligned.startSeconds) : hasErr ? '有误' : '待核对'}
                 </span>
                 {producing ? <span className={`wb-shot-state is-${tone}`}>{label}</span> : <span className={`wb-type-tag is-${scene.shotType}`}>
-                  {scene.shotType === 'evidence' ? '素材' : '机制'}
+                  {scene.shotType === 'evidence' ? '素材' : '动画'}
                 </span>}
               </div>
               <strong className="wb-rail-title">{shot?.edits?.title || scene.title || `第 ${i + 1} 镜`}</strong>
               <span className="wb-rail-sub wb-mono">
                 {aligned ? `${aligned.duration.toFixed(1)}s · ${scene.beats.length} 拍` : `${scene.beats.length} 拍`}
-                {scene.direction && ' · ' + drawingLabels[scene.direction.family]}
                 {scene.direction?.needs?.length > 0 && <strong className="inline-error"> · 待补素材</strong>}
               </span>
             </button>;
@@ -1071,17 +1094,8 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
           </details>
         </div>
 
-        {directed && editing && !readOnly && artwork.pending.length > 0 && <ArtworkOption plan={artwork}
-          disabled={locked || alignState !== 'aligned' || missingAssetIndex >= 0} openSettings={modelProps.openImageSettings}
-          submit={artwork => onAction('generate_artwork', {scenes, hostEvents, artwork})}/>}
-        <ShotDirection job={job} scene={currentScene} assets={assets} first={index === 0} disabled={locked}
-          onChange={readOnly ? undefined : direction => updateScene(index, {direction, visualAction:direction.action})}>
-          {editing && directed && !readOnly && currentScene.shotType === 'mechanism' && <ShotIllustration key={index}
-            job={job} scene={currentScene} sceneIndex={index} assets={assets} assetBase={assetBase(job)}
-            disabled={locked} generating={illustrating} setGenerating={setIllustrating}
-            openSettings={modelProps.openImageSettings} addAsset={asset => setUploaded(items => [...items, asset])}
-            adopt={id => updateScene(index, {direction:{...currentScene.direction, assetIds:[...embedded, id]}})}/>}
-        </ShotDirection>
+        <ShotDirection scene={currentScene} assets={assets} first={index === 0} disabled={locked}
+          onChange={readOnly ? undefined : direction => updateScene(index, {direction, visualAction:direction.action})}/>
 
         {/* Evidence Crop Canvas (when evidence shot has selected asset) */}
         {isEvidence && selectedAsset && <div className="wb-canvas-section">
@@ -1188,7 +1202,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
         {editing && !readOnly && <CharacterReplacement {...{scenes, updateBoard, locked, setIndex}}/>}
         {live && editing && !readOnly && <HostBackground job={job} onAction={onAction} disabled={locked}/>}
         {producing ? <>
-          <ShotDirection job={job} scene={currentScene} assets={assets}/>
+          <ShotDirection scene={currentScene} assets={assets}/>
           {actionError && <p className="inline-error" role="alert">{actionError}</p>}
           {keyApprovalNotice && <button type="button" className="text-button" onClick={() => setIndex(shotProgress.keyIndex)}>
             前往确认第 {shotProgress.keyIndex + 1} 镜
@@ -1203,7 +1217,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
               onChange={event => updateScene(index, {anchor: event.target.value})}/>
           </label>
 
-          <label className={`wb-field${errorSceneIdx === index && activeErrorLoc.field === 'shotType' ? ' is-field-error' : ''}`}>
+          {(isEvidence || originals.length > 0) && <label className={`wb-field${errorSceneIdx === index && activeErrorLoc.field === 'shotType' ? ' is-field-error' : ''}`}>
             <span>镜头类型</span>
             <Select className="workbench-select" classNames={selectClassNames} aria-label="镜头类型"
               value={currentScene.shotType} disabled={locked}
@@ -1221,7 +1235,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
                     : {...beat, value: beat.value || ''}),
                 });
               }}/>
-          </label>
+          </label>}
 
           <label className={`wb-field${errorSceneIdx === index && activeErrorLoc.field === 'title' ? ' is-field-error' : ''}`}>
             <span>主画面标题</span>
@@ -1318,8 +1332,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
         </span>}
         {alignState === 'checking' && <span className="wb-align-pill is-checking" role="status">正在核对口播与词戳对齐…</span>}
         {alignState === 'dirty' && <span className="wb-align-pill is-dirty">草稿已改动，待核对对齐</span>}
-        {illustrating && <span role="status">正在生成第 {index + 1} 镜的示意插画…</span>}
-        {missingAssetIndex >= 0 && <button type="button" className="text-button" disabled={illustrating} onClick={() => setIndex(missingAssetIndex)}>
+        {missingAssetIndex >= 0 && <button type="button" className="text-button" onClick={() => setIndex(missingAssetIndex)}>
           第 {missingAssetIndex + 1} 镜待补素材
         </button>}
         {alignState === 'error' && <span className="wb-align-pill is-error">
@@ -1337,14 +1350,15 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
           {job.status === 'failed' && <button type="button" className="secondary" disabled={busy}
             onClick={() => onAction('return_style')}>返回分镜编辑</button>}
         </> : <>
-        <button type="button" className="secondary" disabled={locked || alignState === 'checking'}
+        {alignState === 'error' && <button type="button" className="secondary" disabled={locked}
           onClick={() => runAlignment(scenes, {jumpOnError: true})}>
-          检查对齐
-        </button>
+          重新检查对齐
+        </button>}
+        <button type="button" className="secondary" disabled={locked || alignState !== 'aligned' || missingAssetIndex >= 0}
+          onClick={() => onAction('approve_storyboard_text', {hostEvents, scenes})}>先看关键镜头</button>
         <button type="button" className="primary" disabled={locked || alignState !== 'aligned' || missingAssetIndex >= 0}
-          onClick={() => onAction('approve_storyboard_text', {hostEvents, scenes:scenes.map((s,i) => pendingArt.has(i)
-            ? {...s, direction:{...s.direction, medium:s.direction.assetIds?.length ? 'existing' : 'vector'}} : s)})}>
-          {pendingArt.size ? '跳过 ' + pendingArt.size + ' 镜插画，按矢量制作' : '确认分镜，选择关键镜头'}
+          onClick={() => onAction('approve_storyboard_text', {hostEvents, scenes, produceAll:true})}>
+          确认分镜，制作全片
         </button>
         </>}
       </div>

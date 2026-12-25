@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <title>看看你家的猫，你就懂了</title>
+  <defs>
+    <clipPath id="window"><rect x="36" y="64" width="1009" height="1449" rx="32"/></clipPath>
+    <path id="glint" d="M0 -26 Q4 -3 23 0 Q3 4 0 26 Q-4 3 -23 0 Q-4 -4 0 -26Z"/>
+  </defs>
+  <rect width="1080" height="1920" fill="#fdfaf5"/>
+  <g clip-path="url(#window)" stroke-linecap="round" stroke-linejoin="round">
+    <rect width="1080" height="1530" fill="#439adb"/>
+    <g id="sun">
+      <circle cx="222" cy="230" r="81" fill="#fdcf48"/>
+      <path d="M163 235 Q169 269 197 284" stroke="#f38b34" stroke-width="8" fill="none"/>
+      <path d="M174 135L155 107 M228 128L235 97 M287 149L302 131 M320 201L355 185 M321 253L347 259 M293 302L313 323 M242 332L250 367 M183 326L177 346 M141 290L114 310 M122 233L87 238 M134 178L111 166" fill="none" stroke="#fff9e9" stroke-width="10"/>
+    </g>
+    <path id="cloud" fill="#fdf7e7" d="M666 351 Q667 309 719 305 C735 260 795 249 816 303 Q848 293 861 323 Q897 328 893 362 C889 390 786 382 758 383 Q671 388 666 351Z"/>
+    <g id="sky-specks" fill="#fff9e9">
+      <use href="#glint" x="1012" y="268" transform="rotate(-10 1012 268)"/>
+      <use href="#glint" transform="translate(1022 218) rotate(-12) scale(.75)"/>
+      <use href="#glint" transform="translate(214 125) rotate(12) scale(.72 .82)"/>
+      <use href="#glint" transform="translate(76 1101) scale(.45)"/>
+      <use href="#glint" transform="translate(954 62) scale(.32)"/>
+      <circle cx="596" cy="133" r="11"/><circle cx="479" cy="613" r="12"/>
+      <circle cx="676" cy="636" r="4"/><circle cx="730" cy="66" r="11"/><circle cx="821" cy="83" r="3.5"/>
+    </g>
+    <path id="attention" fill="none" stroke="#fdcf48" stroke-width="20" d="M365 301L419 386 M528 259L528 358 M640 381L689 296"/>
+    <g id="tail" fill="none" stroke-width="98">
+      <path d="M870 1524Q1058 1576 1122 1480 Q1226 1338 1050 1222" stroke="#f68b34"/>
+      <path d="M1050 1222 Q1090 1241 1119 1277" stroke="#fdcf48"/>
+    </g>
+    <g id="body">
+      <path fill="#f58b34" d="M178 1524 Q184 1383 272 1227 L817 1210 Q919 1338 929 1524Z"/>
+      <ellipse cx="489" cy="1395" rx="171" ry="194" fill="#fff9eb"/>
+      <path d="M714 1362L804 1320 M743 1427L831 1385 M690 1296L759 1263" stroke="#d2602f" stroke-width="25" fill="none"/>
+      <g fill="#fdcf48"><ellipse cx="361" cy="1543" rx="112" ry="51"/><ellipse cx="697" cy="1543" rx="108" ry="51"/></g>
+    </g>
+    <g id="cat">
+      <g id="ears" fill="#f58b34">
+        <path d="M92 841L106 701L127 594L193 469L255 502L365 716L226 840Z"/>
+        <path d="M707 717L756 593L855 486L906 527L992 854L898 846Z"/>
+        <path fill="#f99fa4" d="M162 790L210 553L317 725Z M776 735L851 569L939 832Z"/>
+      </g>
+      <path id="head" fill="#fdcf48" d="M70 971 C68 859 174 745 290 711 C376 680 483 691 578 684 C669 678 787 708 870 763 C959 821 981 909 981 1026 C980 1143 907 1223 788 1254 C661 1291 397 1282 263 1246 C123 1205 69 1110 70 971Z"/>
+      <g id="tabby" fill="none" stroke="#f18730">
+        <path stroke-width="45" d="M447 713C440 744 470 780 452 824 M538 717C538 758 558 803 535 853 M631 719C633 752 647 797 622 829"/>
+        <path stroke-width="31" d="M111 929L180 954 M108 1006L169 1019 M886 974L953 955 M893 1042L947 1032"/>
+      </g>
+      <g id="whiskers" fill="none" stroke="#142d49" stroke-width="13">
+        <path d="M28 1046Q97 1060 169 1077 M27 1135Q106 1126 169 1113 M889 1101Q968 1085 1054 1077 M887 1135Q967 1150 1056 1175"/>
+      </g>
+      <g id="cheeks" fill="#eb7f3b">
+        <ellipse cx="251" cy="1081" rx="60" ry="36"/>
+        <ellipse cx="804" cy="1097" rx="62" ry="36" transform="rotate(4 804 1097)"/>
+      </g>
+      <g id="eyes" fill="#1d2031">
+        <ellipse cx="345" cy="972" rx="41" ry="61" transform="rotate(3 345 972)"/>
+        <ellipse cx="712" cy="982" rx="40" ry="65" transform="rotate(-4 712 982)"/>
+        <circle cx="353" cy="947" r="14" fill="#fcf6e6"/><circle cx="724" cy="955" r="13" fill="#fcf6e6"/>
+      </g>
+      <g id="muzzle">
+        <ellipse cx="527" cy="1124" rx="201" ry="116" fill="#fdf7e7"/>
+        <path d="M445 1121C465 1163 527 1150 527 1101 C527 1155 590 1164 612 1129" fill="none" stroke="#142d49" stroke-width="17"/>
+        <path fill="#b03927" d="M482 1054 Q528 1059 576 1056 L531 1104Z"/>
+      </g>
+      <g id="collar">
+        <path d="M297 1237Q541 1322 764 1241" stroke="#e34737" stroke-width="56" fill="none"/>
+        <circle cx="531" cy="1307" r="50" fill="#fdcf48"/>
+        <path d="M531 1317Q535 1328 530 1339" stroke="#142d49" stroke-width="8" fill="none"/>
+      </g>
+    </g>
+  </g>
+  <g id="caption">
+    <text x="540" y="1661" text-anchor="middle" fill="#212234" stroke="#212234" stroke-width="3.1" font-family="PingFang SC, Noto Sans CJK SC, sans-serif" font-size="64" font-weight="700">看看你家的猫，你就懂了</text>
+    <g stroke-linecap="round" stroke-width="12">
+      <path d="M422 1746L454 1748" stroke="#fece48"/>
+      <path d="M470 1752L502 1755" stroke="#e14636"/>
+      <path d="M518 1759L550 1761" stroke="#99dec6"/>
+      <path d="M566 1762L598 1761" stroke="#90d5ee"/>
+      <path d="M614 1757L646 1754" stroke="#f38b34"/>
+    </g>
+  </g>
+</svg>
