@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from urllib.request import getproxies
 
-from . import collage, usage, direction as directing
+from . import collage, usage, pace, quick_motion, direction as directing
 from .article import fetch_article
 from .commercial import ART_SCHEMA, DIRECTION, SHOT_SCHEMA, narration_slice, validate_art, validate_shots
 from .commercial_sound import write_foley
@@ -21,20 +21,20 @@ from .job_store import JobStore
 from .media import build_timeline, clip_srt, encode, ffprobe, synthesize
 from .picture_cache import PictureCache
 from .reference_observations import caption_hints
-from .replica import COMIC, caption_boundary, compile_reference, reference_for_generation, replica_canvas, shot_render, validate_visuals
+from .replica import COMIC, caption_boundary, compile_for_prompt, reference_for_generation, replica_canvas, shot_render, validate_visuals
 from .scenarios import EXPLAINER_ART, LIVE_HOST, REFERENCE_REPLICA
 from .styles import original_style_snapshot
 
 ROOT = Path(__file__).resolve().parent.parent
 
 REFERENCE_CHARACTERS = """
-参考片只提供画法、构图、节奏和动作。不得沿用原作者的招牌角色、吉祥物、头像、标志或其辨识性造型，换色或改名也不行。
+参考片仅提供画法、构图、运镜与镜内动作。不得沿用原作者的招牌角色、吉祥物、头像、标志或其辨识性造型，换色或改名也不行。
 保留本片口播、素材和用户指定的主体。需要辅助角色时，默认用同画风的原创卡通小人，像素风用短发、蓝色上衣的像素小人，双人对照可用黄色上衣区分。无需角色时不额外添加。"""
 
 COMIC_STORYBOARD = """依据参考画格为新口播设计 4–10 个编辑场景，画面按拍点换景。每镜用 anchor 标记唯一的起始原话，
 首镜从第一字开始。填 title、takeaway、visualAction（角色、环境、道具互动和前后格的连续动作）、camera（景别和视线）。
 每镜 1–4 个 beats，cue 逐字引用本镜唯一且顺序递增的原话。shotType=mechanism 时每拍写 label 和 value，
-交代人物在什么地方、正在对什么物件做什么、如何反应。按参考片各类镜头的比例安排全景、局部、漫画分格和强调页。
+交代人物在什么地方、正在对什么物件做什么、如何反应。按新稿内容安排全景、局部、漫画分格和强调页。
 屏幕、文件是场景里的道具，只在讲解操作时给特写。保留论据和限定语。旧稿沿用事实和词锚，重新构图，不填 layout。
 真实素材仅在可核实时用 evidence，填 assetId、trim 和每拍的 label、归一化 rect。只返回 {"scenes":[...]}。
 单镜重做只返回 {"scene":{...}}，保持原切镜词锚。"""
@@ -61,11 +61,13 @@ MODEL_IDLE_SECONDS = 360
 MODEL_MAX_SECONDS = 900
 DRAWING_IDLE_SECONDS = 180
 DRAWING_MAX_SECONDS = 240
+FAST_IDLE_SECONDS = 90
+FAST_MAX_SECONDS = 120
 
 
 class ModelTimeout(subprocess.TimeoutExpired):
     def __str__(self):
-        reason = (f"连续 {self.timeout} 秒没有收到模型进度" if self.timeout in (MODEL_IDLE_SECONDS, DRAWING_IDLE_SECONDS)
+        reason = (f"连续 {self.timeout} 秒没有收到模型进度" if self.timeout in (MODEL_IDLE_SECONDS, DRAWING_IDLE_SECONDS, FAST_IDLE_SECONDS)
                   else f"单次模型调用已达 {self.timeout} 秒上限")
         return f"模型请求超时，{reason}。请检查模型服务后重试。"
 
@@ -87,6 +89,8 @@ def _node_task(mode, payload, model, should_stop, stream=None, events=None):
     drawing = bool(payload.get("drawingMaxTokens"))
     idle_limit = DRAWING_IDLE_SECONDS if drawing else MODEL_IDLE_SECONDS
     total_limit = DRAWING_MAX_SECONDS if drawing else MODEL_MAX_SECONDS
+    if payload.get("fastDrawing"):
+        idle_limit, total_limit = FAST_IDLE_SECONDS, FAST_MAX_SECONDS
     if model:
         payload = {**payload, "model": model}
     env = os.environ.copy()
@@ -235,7 +239,7 @@ mode 按背景明暗填 light 或 dark，background 仅表示播放器的基础�
         return original_style_snapshot(node_task("agent", {"prompt": prompt}, model))
 
     def _directed_storyboard(self, scenario, script, assets, previous, feedback, model, target, reference,
-                             duration, gesture_cues, cache_folder, style_frames, words,
+                             duration, gesture_cues, cache_folder, style_frames, words, requested_interval,
                              should_stop=None, on_progress=None):
         live = scenario.id == LIVE_HOST.id
         # Older snapshots may predate caption detection. Reuse their saved
@@ -244,7 +248,7 @@ mode 按背景明暗填 light 或 dark，background 仅表示播放器的基础�
             rows = [dict(row) for row in reference["evidence"]["segments"]]
             caption_hints(rows)
             reference = {**reference, "evidence": {**reference["evidence"], "segments": rows}}
-        compiled = compile_reference(reference, portrait=(1080, 1920) if live else None)
+        compiled = compile_for_prompt(reference, portrait=(1080, 1920) if live else None)
         context = {"availableAssets": list(assets.values()), "feedback": feedback, "referenceRender": compiled,
                    "styleGuide": directing.style_guide(reference), "durationSeconds": duration,
                    "recordedGestures": gesture_cues, "title": script.get("title")}
@@ -253,7 +257,10 @@ mode 按背景明暗填 light 或 dark，background 仅表示播放器的基础�
             context["targetScene"] = previous[target]
             parts = [dict(start=0, end=None, narration=script["narration"])]
         else:
-            parts = directing.chapters(script["narration"], duration, words or ())
+            stamps = pace.aligned_words(script["narration"], words or (), duration)
+            parts = directing.chapters(script["narration"], duration, stamps)
+        quick = (not live and not assets and not feedback.strip() and not previous and target is None
+                 and (model or {}).get("fastStoryboard"))
         scenes = []
         for pos, part in enumerate(parts):
             if should_stop and should_stop():
@@ -267,20 +274,27 @@ mode 按背景明暗填 light 或 dark，background 仅表示播放器的基础�
                            continuity=list(dict.fromkeys(s["direction"]["continuity"] for s in scenes
                                                         if s["direction"].get("continuity"))),
                            nextNarration=parts[pos+1]["narration"][:100] if pos+1 < len(parts) else None)
-            pace = ""
+            pace_text = ""
             if target is None:
                 seconds = part["toSeconds"] - part["fromSeconds"]
-                average = context["styleGuide"].get("avgShotSeconds")
-                interval = max(1, min(12, average)) if type(average) in (int, float) else 7
-                goal = max(1, round(seconds / interval))
-                limit = max(1, math.ceil(seconds / (interval * 6 / 7)))
-                pace = (f"\n本段约 {seconds:g} 秒，目标 {goal} 镜，通常最多 {limit} 镜。"
+                goal, limit = pace.budget(seconds, requested_interval=requested_interval)
+                grouping = ("按用户指定的切镜频率尽量接近目标镜数，切点须符合语义。" if requested_interval else
+                            "只有叙事重心或必要素材变化才切镜。")
+                pace_text = (f"\n本段约 {seconds:g} 秒，目标 {goal} 镜，通常最多 {limit} 镜。"
                         "把同一比较、过程或问答放在同一镜，用连续动作推进，每镜一到两拍。"
                         "数字更新、文字出现、短停顿都用镜内关键帧完成，不单独切镜或加拍。"
-                        "只有叙事重心或必要素材变化才切镜。用户明确指定的节奏、真实素材和真人构图优先。")
-            prompt = instructions + pace + "\n" + json.dumps(context, ensure_ascii=False)
+                        f"{grouping}用户明确指定的节奏、真实素材和真人构图优先。旧稿的镜数与切点不作约束。")
+            prompt = instructions + pace_text + "\n" + json.dumps(context, ensure_ascii=False)
+
+            if quick:
+                brief, rows = pace.compact_prompt(part, context["styleGuide"], context["previousExit"],
+                                                  context["nextNarration"], goal, limit, bool(requested_interval))
+                lines = [[i, t, phrase] for i, (_, t, phrase) in enumerate(rows)]
+                prompt = brief + REFERENCE_CHARACTERS + "\n" + json.dumps(lines, ensure_ascii=False)
 
             def validate(output):
+                if quick and isinstance(output, dict) and "shots" in output:
+                    output = pace.expand(output, rows)
                 if target is not None:
                     item = output.get("scene") if isinstance(output, dict) else None
                     if not isinstance(item, dict):
@@ -293,14 +307,17 @@ mode 按背景明暗填 light 或 dark，background 仅表示播放器的基础�
                 plan = scenario.validate(output, part["narration"], assets, free_layout=True)
                 directing.verify_scenes(plan, reference, ready=target is not None, first=pos == 0)
                 directing.apply_caption_height(plan, output["scenes"], reference)
-                if target is None:
-                    if not live and not feedback and seconds >= 6:
-                        directing.compact_plan(plan, part, limit)
+                if target is None and not live and not feedback.strip() and not requested_interval and seconds >= 6:
+                    directing.compact_plan(plan, part, min(limit, math.ceil(seconds / 6)))
                 if live and not plan[0]["beats"][0].get("host") and not plan[0].get("hostMode"):
                     raise ValueError("请在首拍给出真人构图 host。")
                 return plan
 
             def generate():
+                if quick:
+                    payload = {"prompt": prompt, "drawingMaxTokens": max(2048, goal * 256), "fastDrawing": True}
+                    output = node_task("agent", payload, model, should_stop=should_stop)
+                    return validate(output)
                 output = node_task("agent", drawing_input(prompt, style_frames), model, should_stop=should_stop)
                 try:
                     return validate(output)
@@ -338,14 +355,15 @@ mode 按背景明暗填 light 或 dark，background 仅表示播放器的基础�
 
     def scenario_storyboard(self, scenario, script, article, assets, previous=None,
                             feedback="", model=None, target=None, reference=None, duration=None, gesture_cues=None,
-                            cache_folder=None, style_frames=(), words=None, should_stop=None, on_progress=None):
+                            cache_folder=None, style_frames=(), words=None, should_stop=None, on_progress=None,
+                            requested_interval=None):
         if previous:
             previous = directing.normalize_board(previous, assets)
         assets = {key: asset for key, asset in assets.items() if not asset.get("generated")}
         if directing.is_v3(reference):
             reference = reference_for_generation(reference)
             return self._directed_storyboard(scenario, script, assets, previous, feedback, model, target, reference,
-                                             duration, gesture_cues, cache_folder, style_frames, words,
+                                             duration, gesture_cues, cache_folder, style_frames, words, requested_interval,
                                              should_stop=should_stop, on_progress=on_progress)
         context = {"script": script, "article": {**article, "text": article["text"][:16000]},
                    "availableAssets": list(assets.values()), "previousStoryboard": previous,
@@ -360,7 +378,7 @@ mode 按背景明暗填 light 或 dark，background 仅表示播放器的基础�
         if isinstance(reference, dict):
             live = scenario == LIVE_HOST
             reference = reference_for_generation(reference)
-            reference_render = compile_reference(reference, portrait=(1080, 1920) if live else None)
+            reference_render = compile_for_prompt(reference, portrait=(1080, 1920) if live else None)
             reference_contracts = reference.get("contracts") or {}
             context.update(referenceRender=reference_render, durationSeconds=duration,
                            referenceDirection=reference_contracts.get("storyboardPromptBlock"),
@@ -400,6 +418,13 @@ referenceRender 来自选定的二维风格配方。对需要空间变化的动�
             instructions = instructions.replace("4–10", f"{scenario.min_scenes}–10")
             instructions += "\n根据录音长短选镜头数量。只有一句或几秒钟的录音可以用一个完整镜头。"
         if reference_render and target is None:
+            if duration:
+                goal, limit = pace.budget(duration, requested_interval=requested_interval)
+                minimum = 4 if live else scenario.min_scenes
+                goal = max(minimum, min(10, goal))
+                limit = max(minimum, min(10, limit))
+                instructions += f"\n本段约 {duration:g} 秒，目标 {goal} 镜，通常最多 {limit} 镜。"
+            instructions += "按新口播的语义、时长和本次明确要求切镜。忽略风格资料中的镜数和切镜频率。"
             instructions += "\n优先将同一观点的连续变化放在一个镜头里，每镜一到两拍，用镜内动作表现细节。口播由字幕呈现，图内只保留必要的专名、数字和图例。"
         if gesture_cues:
             context["recordedGestures"] = gesture_cues
@@ -465,7 +490,7 @@ recordedGestures 是本机从实录识别的手势候选，时间按全片 30fps
                       model=None, should_stop=None, portrait=None, host_clearances=(),
                       draw_pool=None, cache_folder=None, revision=None, style_frames=(), assets=None, neighbors=None):
         reference = reference_for_generation(reference)
-        compiled = shot_render(compile_reference(reference, portrait=portrait), scene)
+        compiled = shot_render(compile_for_prompt(reference, portrait=portrait), scene)
         directed = compiled["version"] == 3
         width, height = replica_canvas(compiled)
         safe_bottom = int(height * caption_boundary(compiled)) - 12
@@ -532,6 +557,17 @@ y={round(height*(comic['captionY']+.05))} 到 {height} 必须画出延续动作�
             context.update(direction=directing.execution(d), styleGuide=directing.style_guide(reference),
                            neighbors=neighbors or {}, availableAssets=list((assets or {}).values()))
             guide = directing.drawing_guide(width, height, safe_bottom, d) + REFERENCE_CHARACTERS
+        quick = (directed and model and model.get("fastStoryboard") and not portrait
+                 and not assets and not d["assetIds"] and d["family"] == "original" and not d.get("split"))
+        if quick:
+            guide = quick_motion.guide(width, height, safe_bottom) + REFERENCE_CHARACTERS
+            # The renderer owns the camera, caption and texture. Only send the artist
+            # the relevant directions, without three copies of the same action.
+            style = context["styleGuide"]
+            context = {key: context[key] for key in ("spoken", "title", "takeaway", "direction", "feedback", "neighbors")}
+            context["styleGuide"] = {key: value for key, value in style.items() if key not in ("instructions", "editing")}
+            context["styleGuide"]["appearance"] = {k: v for k, v in style["appearance"].items()
+                                                   if k not in ("captionStyle", "sampleIndices")}
         drawing_model = model if directed else ({**model, "effort": "low"} if model else None)
 
         def request(prompt, start, end):
@@ -545,12 +581,16 @@ y={round(height*(comic['captionY']+.05))} 到 {height} 必须画出延续动作�
                     payload["drawingMaxTokens"] = 6144 if short else 8192
                 else:
                     payload["drawingMaxTokens"] = 8192 if short else 12288
+            if quick:
+                payload.update(drawingMaxTokens=4096 if end-start == 1 else 6144, fastDrawing=True)
             return node_task("agent", payload, drawing_model, should_stop=should_stop)
 
         group_files = set()
 
         def validate_group(output, group):
             validation = {"beats": group, **({"direction": scene["direction"]} if directed else {})}
+            if quick:
+                output = quick_motion.expand(output)
             result = validate_visuals(output, validation, family=compiled["family"], assets=assets,
                                       partial=len(group) != len(beats))
             if engraving and portrait and any("shots" in visual for visual in result):
@@ -731,6 +771,7 @@ previousShot 如属于上一段，只承接道具和场景状态，并用明确�
                               "previous": previous, "following": following, "feedback": feedback}, ensure_ascii=False)
         rules = SHOT_SCHEMA[SHOT_SCHEMA.index("每个子镜包括："):]
         if isinstance(reference, dict):
+            reference = reference_for_generation(reference)
             ref_name = (reference.get("identity") or {}).get("name") or "参考风格"
             cinema_block = (reference.get("contracts") or {}).get("cinemaPromptBlock") or ""
             look_line = (

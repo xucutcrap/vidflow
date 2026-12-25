@@ -86,6 +86,16 @@ def video_preset_snapshot(preset_id):
     return snapshot
 
 
+def directed_style(profile):
+    """Expose authored styles to the directed planner without inventing measured reference cuts."""
+    if profile.get("analysisVersion") == 3 or profile.get("kind") not in ("original", "preset"):
+        return profile
+    revision = hashlib.sha256(json.dumps(profile, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:32]
+    visual = {**profile["visualSystem"], "visualNotes": profile["contracts"]["cinemaPromptBlock"]}
+    return {**profile, "analysisVersion": 3, "visualSystem": visual,
+            "evidence": {"authored": True, "revision": revision, "segments": [{"captionHintY": .82}]}}
+
+
 def preset_still(preset_id):
     library_data = json.loads(VIDEO_STYLE_LIBRARY_PATH.read_text(encoding="utf-8"))
     if not isinstance(preset_id, str) or not any(preset["id"] == preset_id for preset in library_data["presets"]):

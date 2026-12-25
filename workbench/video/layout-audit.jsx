@@ -66,7 +66,17 @@ window.auditFrame = frame => {
   const boxes = [...document.querySelectorAll('[data-layout-text], [data-layout-caption]')].filter(visible).map(el => {
     const rect = el.getBoundingClientRect();
     const caption = el.hasAttribute('data-layout-caption');
-    return {text:el.textContent, caption, part:el.dataset.visualText, sliding: Boolean(incoming && !caption),
+    // Axis-aligned bounds of separate lines overlap while a group rotates.
+    const matrix = el instanceof SVGTextElement && el.getScreenCTM();
+    let corners;
+    if (matrix && (matrix.b || matrix.c)) {
+      const {x, y, width: w, height: h} = el.getBBox();
+      corners = [[x,y], [x+w,y], [x+w,y+h], [x,y+h]].map(([u,v]) => {
+        const pt = new DOMPoint(u, v).matrixTransform(matrix);
+        return [pt.x-stage.left, pt.y-stage.top];
+      });
+    }
+    return {text:el.textContent, caption, corners, part:el.dataset.visualText, sliding: Boolean(incoming && !caption),
       x:rect.left-stage.left, y:rect.top-stage.top, width:rect.width, height:rect.height};
   }).filter(box => box.width > 0 && box.height > 0);
   const hostOverlaps = [], hostAreas = [];

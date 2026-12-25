@@ -140,7 +140,8 @@ def caption_ranges(text, boundaries=None, width=23):
         yield start, len(text)
 
 
-def build_timeline(script, scenes, raw_words, duration, *, program_frames=None, timed_captions=None):
+def speech_clock(narration, raw_words, duration, *, program_frames=None):
+    """Map script offsets to speech, including repeated streaming updates and spoken numbers."""
     unique = {}
     for word in raw_words:
         start = float(word["begin_time"]) / 1000
@@ -157,7 +158,6 @@ def build_timeline(script, scenes, raw_words, duration, *, program_frames=None, 
             spoken.append(char)
             starts.append(start if program_frames is not None else start + (end - start) * index / len(term))
             ends.append(end if program_frames is not None else start + (end - start) * (index + 1) / len(term))
-    narration = script["narration"]
     target = normalize(narration)
     spoken_text = "".join(spoken)
     matches = difflib.SequenceMatcher(None, target, spoken_text, autojunk=False)
@@ -189,6 +189,12 @@ def build_timeline(script, scenes, raw_words, duration, *, program_frames=None, 
                 return ends[last] if ending else starts[first]
         raise ValueError("有字幕或分镜词锚无法从实际词戳定位。")
 
+    return time_at
+
+
+def build_timeline(script, scenes, raw_words, duration, *, program_frames=None, timed_captions=None):
+    narration = script["narration"]
+    time_at = speech_clock(narration, raw_words, duration, program_frames=program_frames)
     captions, offset = [], 0
     clauses = [] if timed_captions is not None else re.split(r"[，。！？；,!?;\n]+|(?<!\d)\.|\.(?!\d)", narration)
     directed = any(scene.get("direction") for scene in scenes)

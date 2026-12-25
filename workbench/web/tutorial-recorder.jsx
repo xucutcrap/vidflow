@@ -1,10 +1,12 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {Modal} from 'antd';
 import {Icon} from './ui';
 
 const stages = {article: '读取来源', script: '口播稿', voice: '配音', recording: '实录', storyboard: '分镜', preview: '全片审片', final: '导出'};
 const views = {project: '新建项目', styles: '风格库', reference: '参考片库', history: '任务历史', usage: '用量与耗时'};
 
 export function TutorialRecorder({job, view, settingsOpen, onCaptureChange}) {
+  const [open, setOpen] = useState(false);
   const [directory, setDirectory] = useState(null);
   const [session, setSession] = useState(null);
   const [state, setState] = useState('idle');
@@ -153,33 +155,32 @@ export function TutorialRecorder({job, view, settingsOpen, onCaptureChange}) {
   }
 
   const supported = typeof window.showDirectoryPicker === 'function' && !!navigator.mediaDevices?.getDisplayMedia && typeof MediaRecorder !== 'undefined';
-  return <details className="tutorial-recorder">
-    <summary title={session ? `教程录制 · ${state}` : '教程录制'}><Icon name="camera" size={17}/><span>教程录制{session ? ` · ${state}` : ''}</span></summary>
-    <div className="tutorial-panel">
-      <div className="tutorial-panel-head">
-        <span className="tutorial-panel-icon"><Icon name="camera" size={17}/></span>
-        <div><strong>教程录制</strong><p>记录操作，自动跳过生成等待</p></div>
-      </div>
-      {!supported && <p className="tutorial-alert" role="alert">请使用 Chrome，通过本机 localhost 打开工作台。</p>}
-      {!session ? <>
-        <div className="tutorial-steps">
+  return <div className="tutorial-recorder">
+    <button type="button" className={`wb-nav-item${open ? ' is-active' : ''}`}
+      title={session ? `教程录制 · ${state}` : '教程录制'} onClick={() => setOpen(true)}>
+      <Icon name="camera" size={17}/><span className="wb-nav-label">教程录制{session ? ` · ${state}` : ''}</span>
+    </button>
+    <Modal open={open} centered title="教程录制" width={560} zIndex={1100} onCancel={() => setOpen(false)}
+      footer={<div className="wb-settings-footer tutorial-actions">
+        {!session ? <>
+          <button type="button" className="secondary" disabled={!supported} onClick={chooseDirectory}>{directory ? '更换文件夹' : '选择文件夹'}</button>
+          <button type="button" className="primary" disabled={!supported || !directory || settingsOpen || starting} onClick={start}>{starting ? '正在准备…' : '开始录制'}</button>
+        </> : <>
+          <button type="button" className="secondary" onClick={() => setManualPause(value => !value)} disabled={state === '正在保存'}>{manualPause ? '继续录制' : '暂停录制'}</button>
+          <button type="button" className="secondary" onClick={() => setCut(value => value + 1)} disabled={manualPause || waiting || settingsOpen || state === '正在保存'}>分段标记</button>
+          <button type="button" className="primary" onClick={() => finish()} disabled={state === '正在保存'}>结束并保存</button>
+        </>}
+      </div>}>
+      <div className="tutorial-panel">
+        <p className="tutorial-description">记录操作，自动跳过生成等待</p>
+        {!supported && <p className="tutorial-alert" role="alert">请使用 Chrome，通过本机 localhost 打开工作台。</p>}
+        {!session ? <div className="tutorial-steps">
           <div><span className="tutorial-step-number">1</span><p><strong>选择保存位置</strong><small>{directory ? directory.name : '视频片段和剪辑清单将保存在这里'}</small></p></div>
           <div><span className="tutorial-step-number">2</span><p><strong>共享当前标签页</strong><small>需要页面声音时，勾选标签页音频</small></p></div>
-        </div>
-        <div className="tutorial-actions">
-          <button type="button" className="tutorial-secondary" disabled={!supported} onClick={chooseDirectory}>{directory ? '更换文件夹' : '选择文件夹'}</button>
-          <button type="button" className="tutorial-primary" disabled={!supported || !directory || settingsOpen || starting} onClick={start}>{starting ? '正在准备…' : '开始录制'}</button>
-        </div>
-      </> : <>
-        <div className="tutorial-session" role="status"><strong>{state}{settingsOpen ? ' · 设置页面期间暂停' : manualPause ? ' · 手动暂停' : waiting ? ' · 等待生成' : ''}</strong><small>已保存 {count} 段 · {session.folderName}</small></div>
-        <div className="tutorial-actions">
-          <button type="button" className="tutorial-secondary" onClick={() => setManualPause(value => !value)} disabled={state === '正在保存'}>{manualPause ? '继续录制' : '暂停录制'}</button>
-          <button type="button" className="tutorial-secondary" onClick={() => setCut(value => value + 1)} disabled={manualPause || waiting || settingsOpen || state === '正在保存'}>分段标记</button>
-          <button type="button" className="tutorial-primary" onClick={() => finish()} disabled={state === '正在保存'}>结束并保存</button>
-        </div>
-      </>}
-      {error && <p className="tutorial-alert" role="alert">{error}</p>}
-      <p className="tutorial-note">请保持页面打开，刷新或关闭可能丢失当前片段。共享时请确认选择当前工作台；不录制麦克风。</p>
-    </div>
-  </details>;
+        </div> : <div className="tutorial-session" role="status"><strong>{state}{settingsOpen ? ' · 设置页面期间暂停' : manualPause ? ' · 手动暂停' : waiting ? ' · 等待生成' : ''}</strong><small>已保存 {count} 段 · {session.folderName}</small></div>}
+        {error && <p className="tutorial-alert" role="alert">{error}</p>}
+        <p className="tutorial-note">请保持页面打开，刷新或关闭可能丢失当前片段。共享时请确认选择当前工作台；不录制麦克风。</p>
+      </div>
+    </Modal>
+  </div>;
 }

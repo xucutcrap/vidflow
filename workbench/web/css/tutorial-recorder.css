@@ -1,18 +1,11 @@
-.tutorial-recorder { position: relative; z-index: 1000; width: 100%; color: var(--ink); }
-.tutorial-recorder summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 12px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 550; }
-.tutorial-recorder summary:hover { background: var(--surface-tint); color: var(--ink); }
-.tutorial-recorder[open] summary { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-hover); }
-.tutorial-recorder summary::-webkit-details-marker { display: none; }
-.tutorial-panel { position: fixed; bottom: 110px; left: 16px; width: min(352px, calc(100vw - 32px)); max-height: calc(100dvh - 135px); overflow-y: auto; padding: 20px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-raised); font-size: 13px; line-height: 1.5; }
+.tutorial-recorder { width: 100%; }
+.tutorial-recorder .wb-nav-item { width: 100%; }
 .wb-sidebar.is-collapsed .wb-sidebar-footer { flex-direction: column; align-items: center; gap: 6px; }
 .wb-sidebar.is-collapsed .tutorial-recorder { width: 48px; }
-.wb-sidebar.is-collapsed .tutorial-recorder summary { justify-content: center; padding: 0; }
-.wb-sidebar.is-collapsed .tutorial-recorder summary span { display: none; }
+.wb-sidebar.is-collapsed .tutorial-recorder .wb-nav-label { display: none; }
+.tutorial-panel { color: var(--ink); font-size: 13px; line-height: 1.5; }
 .tutorial-panel p { margin: 0; }
-.tutorial-panel-head { display: flex; align-items: center; gap: 12px; }
-.tutorial-panel-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
-.tutorial-panel-head strong { display: block; font-size: 15px; line-height: 1.3; }
-.tutorial-panel-head p { margin-top: 3px; color: var(--muted); font-size: 12px; }
+.tutorial-panel .tutorial-description { color: var(--muted); font-size: 13px; }
 .tutorial-steps { display: grid; gap: 15px; padding: 18px 0; margin-top: 17px; border-top: 1px solid var(--edge-soft); }
 .tutorial-steps > div { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 .tutorial-step-number { display: grid; place-items: center; flex: none; width: 19px; height: 19px; border: 1px solid var(--edge); border-radius: 50%; color: var(--muted); font-size: 11px; font-weight: 650; }
@@ -20,11 +13,6 @@
 .tutorial-steps strong, .tutorial-session strong { font-size: 13px; font-weight: 650; }
 .tutorial-steps small, .tutorial-session small { overflow-wrap: anywhere; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .tutorial-session { margin: 17px 0 18px; padding: 13px 14px; border: 1px solid var(--edge-soft); border-radius: 8px; background: var(--surface-alt); }
-.tutorial-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.tutorial-panel .tutorial-actions button { display: inline-flex; justify-content: center; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 7px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; cursor: pointer; }
-.tutorial-panel .tutorial-actions .tutorial-primary { margin-left: auto; border-color: var(--accent); background: var(--accent); color: var(--surface); }
-.tutorial-panel .tutorial-actions .tutorial-secondary:hover:not(:disabled) { background: var(--surface-tint); }
-.tutorial-panel .tutorial-actions .tutorial-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-.tutorial-panel .tutorial-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.tutorial-actions { flex-wrap: wrap; }
 .tutorial-panel .tutorial-note { margin-top: 17px; padding-top: 13px; border-top: 1px solid var(--edge-soft); color: var(--subtle); font-size: 11px; line-height: 1.65; }
 .tutorial-panel .tutorial-alert { margin-top: 12px; color: var(--rust); font-size: 12px; overflow-wrap: anywhere; }

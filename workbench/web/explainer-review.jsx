@@ -547,6 +547,7 @@ function CharacterReplacement({scenes, updateBoard, locked, setIndex}) {
 export function ExplainerReview({job, busy, onAction, modelProps, actionError = '', clearActionError, shotSelection, readOnly = false}) {
   const phase = job.storyboardPhase;
   const [visual, setVisual] = useState({});
+  const [paceChoice, setPaceChoice] = useState(null);
   const live = job.productionMode === 'live_host';
   const producing = (phase === 'visual_generating' || (phase === 'complete' && job.shotProgress))
     && Boolean(live || job.referenceProfile || job.scenario?.id === 'reference-replica');
@@ -574,7 +575,8 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
   const [index, setIndex] = shotSelection || [localIndex, setLocalIndex];
   const [activeCropBeat, setActiveCropBeat] = useState(0);
   const [model, setModel] = useState(job.storyboardModelId || job.modelId || modelProps.modelId || '');
-  const [effort, setEffort] = useState(job.storyboardReasoningEffort || job.reasoningEffort || 'high');
+  const [fastStoryboard, setFastStoryboard] = useState(job.fastStoryboard ?? (!live && phase === 'text_setup'));
+  const [effort, setEffort] = useState(job.storyboardReasoningEffort || (fastStoryboard ? 'low' : job.reasoningEffort || 'high'));
   const [feedback, setFeedback] = useState('');
   const [preferences, setPreferences] = useState({});
   const direction = live ? hostFeedback(preferences, feedback) : feedback;
@@ -606,6 +608,19 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
   }, [scenes.length, index]);
 
   const locked = busy || uploading || job.status !== 'review' || readOnly;
+  const speedChoice = !live && <label className="wb-field">
+    <span>制作方式</span>
+    <Select className="workbench-select" classNames={selectClassNames} aria-label="制作方式"
+      value={fastStoryboard ? 'fast' : 'detail'} disabled={locked}
+      options={[{value: 'fast', label: '快速 · 连续动作'}, {value: 'detail', label: '精细 · 逐拍设计'}]}
+      onChange={value => {
+        setFastStoryboard(value === 'fast');
+        setEffort(value === 'fast' ? 'low' : job.reasoningEffort || 'high');
+      }}/>
+    <small className="wb-muted-copy">{fastStoryboard
+      ? '按观点合并短镜头，优先在同一画面里完成连续动作。可单独调整推理强度。'
+      : '逐拍规划构图和动作，适合复杂表演或指定切镜。'}</small>
+  </label>;
   const hostOptions = live && <HostPreferences values={preferences} onChange={setPreferences}
     disabled={locked} excess={direction.length - 500}/>;
   const assets = useMemo(
@@ -817,7 +832,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
       <div className="wb-working-card">
         <h2>{statusTitle || job.progressText || phaseCopy[phase] || '正在处理分镜…'}</h2>
         {analyzing ? <>
-          <p>分析完成后，工作台会参考视频里的文字排版、配色和剪辑节奏，自动为你的口播设计分镜。</p>
+          <p>分析完成后，工作台会参考视频里的文字排版、配色和镜内动作，按本次口播设计分镜。</p>
           <p className="wb-working-detail" role="status">{job.referenceDetail}</p>
         </> : planning && job.status === 'running' && <p>分镜生成后，你可以逐镜查看画面内容，修改后再制作视频。</p>}
         {working && typeof job.progress === 'number' && <div className="wb-working-progress">
@@ -844,8 +859,25 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
 
   const styleRequest = !visual.stylePresetId && !visual.referenceId && (!job.referenceProfile || job.referenceProfile.automatic)
     ? {autoStyle: true} : visual;
-  const styleChoice = <VisualChoice {...modelProps.styleOptions} disabled={locked} value={visual} onChange={setVisual}
-    saved={job.referenceProfile}/>;
+  const reference = visual.referenceId
+    ? modelProps.styleOptions?.profiles?.find(item => item.id === visual.referenceId)
+    : !styleRequest.autoStyle && !visual.stylePresetId && !job.referenceProfile?.kind ? job.referenceProfile : null;
+  const interval = reference?.avgShotSeconds;
+  const canMatch = Number.isFinite(interval) && interval > 0;
+  const paceKey = JSON.stringify([job.id, job.version, reference?.id, interval]);
+  const matchReferencePace = canMatch && paceChoice === paceKey;
+  const styleChoice = <>
+    <VisualChoice {...modelProps.styleOptions} disabled={locked} value={visual} onChange={choice => {
+      setPaceChoice(null);
+      setVisual(choice);
+    }} saved={job.referenceProfile}/>
+    {reference && <small className="wb-muted-copy">默认按本次口播安排切镜，沿用参考画风、构图与镜内动作。</small>}
+    {canMatch && <label className="wb-muted-copy">
+      <input type="checkbox" checked={matchReferencePace} disabled={locked}
+        onChange={event => setPaceChoice(event.target.checked ? paceKey : null)}/>
+      本次沿用参考片切镜频率（约 {interval} 秒一镜）
+    </label>}
+  </>;
   const invalidStyle = missingReference(visual, modelProps.styleOptions?.profiles);
 
   // Sub-phase 1: Before first storyboard generation (text_setup)
@@ -868,6 +900,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
                 placeholder="请选择模型" options={models.map(id => ({label: id, value: id}))}
                 onChange={setModel}/>
             </label>
+            {speedChoice}
             <label className="wb-field">
               <span>推理强度</span>
               <Select className="workbench-select" classNames={selectClassNames} aria-label="推理强度"
@@ -891,8 +924,6 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
           </div>
           {styleChoice}
           <small className="wb-muted-copy">Vibe Motion · 程序化矢量绘图 + 参数化动画</small>
-          {(visual.referenceId || (!visual.autoStyle && !visual.stylePresetId && job.referenceProfile && !job.referenceProfile.kind)) &&
-            <small className="wb-muted-copy">全片沿用参考片的画风和节奏，按本次口播安排动作与切镜。</small>}
           {hostOptions}
           <label className="wb-field">
             <span>{live ? '想用动画强调什么？（可选）' : '画面要求（可选）'}</span>
@@ -909,7 +940,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
         </div>
         <div className="wb-bottom-actions">
           <button type="button" className="primary" disabled={locked || invalidStyle || !models.includes(model) || direction.length > 500}
-            onClick={() => onAction('generate_storyboard_text', {model, reasoningEffort: effort, feedback: direction, ...styleRequest})}>
+            onClick={() => onAction('generate_storyboard_text', {model, reasoningEffort: effort, fastStoryboard, matchReferencePace, feedback: direction, ...styleRequest})}>
             {live ? '生成动画分镜' : '生成首版分镜'}
           </button>
         </div>
@@ -953,6 +984,12 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
           <strong>Vibe Motion</strong>
           <span>{job.referenceProfile?.id && !job.referenceProfile.kind ? '全片参考风格' : '全片风格'} · {job.referenceProfile?.name || '跟随创意'}</span>
         </div>
+        {alignedScenes && alignment.budget && !producing && <div className="wb-film-style">
+          <strong>{job.fastStoryboard ? '快速' : '精细'} · 预计绘制 {alignment.budget.drawings} 镜</strong>
+          <span>建议约 {alignment.budget.target} 镜 · {alignment.budget.evidence} 镜使用原素材</span>
+          {alignment.budget.short.length > 0 && <span>第 {alignment.budget.short.join('、')} 镜不足 3 秒，可检查是否合并。</span>}
+          {alignedScenes.length > alignment.budget.limit && <span>切镜较密，请检查是否符合预期节奏。</span>}
+        </div>}
         <nav className="wb-rail-list" aria-label="镜头切换">
           {boardScenes.map((scene, i) => {
             const aligned = alignedScenes?.[i];
@@ -1297,6 +1334,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
                 placeholder="请选择模型" options={models.map(id => ({label: id, value: id}))}
                 onChange={setModel}/>
             </label>
+            {speedChoice}
             <label className="wb-field">
               <span>推理强度</span>
               <Select className="workbench-select" classNames={selectClassNames} aria-label="推理强度"
@@ -1309,7 +1347,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
                 onChange={event => setFeedback(event.target.value)}/>
             </label>
             <button type="button" className="secondary wb-full-btn" disabled={locked || invalidStyle || !models.includes(model) || direction.length > 500}
-              onClick={() => onAction('generate_storyboard_text', {model, reasoningEffort: effort, feedback: direction, scenes, hostEvents, ...styleRequest})}>
+              onClick={() => onAction('generate_storyboard_text', {model, reasoningEffort: effort, fastStoryboard, matchReferencePace, feedback: direction, scenes, hostEvents, ...styleRequest})}>
               重做全部分镜
             </button>
           </div>

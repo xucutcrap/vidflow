@@ -4,7 +4,6 @@ import {Modal, Select} from 'antd';
 import {Icon, ReferenceSkeleton, SkeletonLines, selectClassNames, useMinSkeleton} from './ui';
 import {poll} from './api';
 import {NarrationRewrite, rewriteKey} from './narration-rewrite';
-import {ReferenceEvidence} from './reference-evidence';
 import {drawingLabels} from './reference-evidence.mjs';
 
 const DOUYIN_URL_RE = /https?:\/\/(?:v\.douyin\.com|(?:www\.|m\.)?douyin\.com|(?:www\.)?iesdouyin\.com)\/[^\s<>'"`（）()【】[\]，。！？、；：]+/i;
@@ -74,7 +73,6 @@ const MOTION_LABELS = {
 
 const TAB_DEFS = [
   {id: 'overview', label: '视觉风格'},
-  {id: 'evidence', label: '逐段证据'},
   {id: 'editing', label: '剪辑节奏与关键帧'},
   {id: 'narration', label: '口播表达'},
   {id: 'contracts', label: '生成提示词'},
@@ -82,7 +80,7 @@ const TAB_DEFS = [
 
 const REFINE_PLACEHOLDERS = {
   overview: '输入视觉风格微调要求，例如：主底色改深海墨绿、标题改衬线体…',
-  editing: '输入剪辑节奏微调要求，例如：前 3 秒加快切镜、增加并列对比镜头…',
+  editing: '输入镜内动作和转场要求，例如用连续推近展示细节…',
   narration: '输入口播表达微调要求，例如：开场直接抛反常识数据、句子更短促…',
   contracts: '输入提示词微调要求，例如：强化口播去套话约束与画面留白规则…',
 };
@@ -125,8 +123,6 @@ function makeEditableDraft(bp) {
       pacingSummary: edit.pacingSummary || '',
       motionLanguage: edit.motionLanguage || '',
       transitionStyle: edit.transitionStyle || '',
-      minScenes: edit.targetSceneCount?.[0] ?? 6,
-      maxScenes: edit.targetSceneCount?.[1] ?? 10,
       shotTypes: (edit.shotTypes || []).map(s => ({
         name: s.name || '',
         share: s.share || '',
@@ -155,8 +151,6 @@ const splitLines = text =>
     .filter(Boolean);
 
 function serializeEditableDraft(draft, original) {
-  const minS = Math.max(4, Math.min(10, Number(draft.editingGrammar.minScenes) || 6));
-  const maxS = Math.max(minS, Math.min(10, Number(draft.editingGrammar.maxScenes) || minS));
   const origVis = original?.visualSystem || {};
   return {
     identity: {
@@ -192,7 +186,6 @@ function serializeEditableDraft(draft, original) {
       pacingSummary: draft.editingGrammar.pacingSummary.trim(),
       motionLanguage: draft.editingGrammar.motionLanguage.trim(),
       transitionStyle: draft.editingGrammar.transitionStyle.trim(),
-      ...(original?.analysisVersion >= 3 ? {} : {targetSceneCount: [minS, maxS]}),
       shotTypes: draft.editingGrammar.shotTypes
         .filter(s => s.name.trim())
         .map(s => ({name: s.name.trim(), share: s.share.trim(), usage: s.usage.trim()})),
@@ -289,7 +282,6 @@ export function DouyinDownloader({
   const [activeTab, setActiveTab] = useState('overview');
   const [activeKfIndex, setActiveKfIndex] = useState(null);
   const [editingDraft, setEditingDraft] = useState(null);
-  const [corrections, setCorrections] = useState({});
   const [savingEdit, setSavingEdit] = useState(false);
   const [refineOpen, setRefineOpen] = useState(false);
   const [refinePrompt, setRefinePrompt] = useState('');
@@ -410,14 +402,12 @@ export function DouyinDownloader({
     }
   }
 
-  async function handleAnalyze(itemId, measureOnly = false) {
-    if (!itemId || analyzingTrigger || (!measureOnly && !selectedModel)) return;
+  async function handleAnalyze(itemId) {
+    if (!itemId || analyzingTrigger || !selectedModel) return;
     setAnalyzingTrigger(true);
     setFormError('');
     try {
-      const updated = measureOnly
-        ? (await request(`/api/douyin/downloads/${itemId}/evidence`, {})).item
-        : await request(`/api/douyin/downloads/${itemId}/analyze`, {modelId: selectedModel});
+      const updated = await request(`/api/douyin/downloads/${itemId}/analyze`, {modelId: selectedModel});
       setItems(prev => prev.map(i => (i.id === updated.id ? updated : i)));
       setAnalysisMap(prev => {
         const copy = {...prev};
@@ -508,18 +498,14 @@ export function DouyinDownloader({
     } catch {}
   }
 
-  function setCorrection(draft) {
-    setCorrections(prev => ({...prev, [selectedItem.id]: draft}));
-  }
-
-  async function handleSaveManualEdit(correction) {
-    if (!selectedItem || (!editingDraft && !correction) || savingEdit) return;
+  async function handleSaveManualEdit() {
+    if (!selectedItem || !editingDraft || savingEdit) return;
     const currentBp = analysisMap[selectedItem.id];
     setSavingEdit(true);
     setPolishError('');
     setPolishNotice('');
     try {
-      const payload = correction || serializeEditableDraft(editingDraft, currentBp);
+      const payload = serializeEditableDraft(editingDraft, currentBp);
       const res = await request(`/api/douyin/downloads/${selectedItem.id}/analysis`, payload);
       if (res?.item) {
         setItems(prev => prev.map(i => (i.id === res.item.id ? res.item : i)));
@@ -527,8 +513,7 @@ export function DouyinDownloader({
       if (res?.analysis) {
         setAnalysisMap(prev => ({...prev, [selectedItem.id]: res.analysis}));
       }
-      if (correction) setCorrection(null);
-      else setEditingDraft(null);
+      setEditingDraft(null);
       setPolishNotice('修改已保存');
       onProfilesChanged?.();
     } catch (err) {
@@ -568,8 +553,7 @@ export function DouyinDownloader({
   }
 
   const analysis = selectedItem ? analysisMap[selectedItem.id] : null;
-  const correction = corrections[selectedItem?.id];
-  const perSegment = analysis?.analysisVersion >= 3;
+  const hasMotionGuideVersion = analysis?.analysisVersion >= 3;
   const isDownloading = selectedItem && ACTIVE_DOWNLOAD_STATUSES.has(selectedItem.status);
   const isAnalyzing = selectedItem && ACTIVE_ANALYSIS_STATUSES.has(selectedItem.analysisStatus);
   const showBlueprintSkeleton = useMinSkeleton(
@@ -761,7 +745,10 @@ export function DouyinDownloader({
             <div className="wb-dy-summary-bar">
               <div className="wb-dy-summary-copy">
                 <h3>{selectedItem.title || '抖音参考视频'}</h3>
-                <UsageLink item={selectedItem} reference>参考片用量 · {duration(selectedItem.usage?.elapsed)}</UsageLink>
+                <UsageLink item={selectedItem} reference>
+                  {selectedItem.usage?.latest && `本次拆解 ${duration(selectedItem.usage.latest.elapsed)} · `}
+                  累计用时 {duration(selectedItem.usage?.elapsed)}
+                </UsageLink>
                 <div className="wb-dy-specs-line wb-mono">
                   {selectedItem.author && <span>{selectedItem.author}</span>}
                   {selectedItem.width && selectedItem.height ? <span>{selectedItem.width}×{selectedItem.height}</span> : null}
@@ -793,7 +780,7 @@ export function DouyinDownloader({
                 {selectedItem.status === 'completed' && <button
                   type="button"
                   className={selectedItem.hasAnalysis ? 'secondary' : 'primary'}
-                  disabled={isAnalyzing || analyzingTrigger || !selectedModel || !!correction || savingEdit}
+                  disabled={isAnalyzing || analyzingTrigger || !selectedModel || savingEdit}
                   onClick={() => handleAnalyze(selectedItem.id)}
                 >
                   {isAnalyzing ? `拆解中 ${Math.round(selectedItem.analysisProgress || 0)}%…`
@@ -855,7 +842,7 @@ export function DouyinDownloader({
                       type="button"
                       role="tab"
                       aria-selected={activeTab === tab.id}
-                      disabled={refining || savingEdit || (tab.id === 'evidence' && !!editingDraft) || (tab.id !== 'evidence' && !!correction)}
+                      disabled={refining || savingEdit}
                       className={`wb-ref-tab${activeTab === tab.id ? ' is-active' : ''}`}
                       onClick={() => { setActiveTab(tab.id); setRefineOpen(false); setPolishError(''); setPolishNotice(''); }}
                     >
@@ -863,7 +850,7 @@ export function DouyinDownloader({
                     </button>)}
                   </div>
 
-                  {activeTab !== 'evidence' && <div className="wb-ref-polish-actions">
+                  <div className="wb-ref-polish-actions">
                     {editingDraft ? <>
                       <button
                         type="button"
@@ -909,7 +896,7 @@ export function DouyinDownloader({
                         AI 微调
                       </button>
                     </>}
-                  </div>}
+                  </div>
                 </div>
 
                 {refineOpen && !editingDraft && (
@@ -945,10 +932,6 @@ export function DouyinDownloader({
                 )}
 
                 {polishError && <div className="wb-inline-alert" role="alert"><span>{polishError}</span></div>}
-
-                {activeTab === 'evidence' && <ReferenceEvidence key={selectedItem.id} evidence={analysis.evidence}
-                  videoRef={videoRef} busy={savingEdit || analyzingTrigger} draft={correction} onDraft={setCorrection}
-                  onMeasure={() => handleAnalyze(selectedItem.id, true)} onSave={handleSaveManualEdit}/>}
 
                 {activeTab === 'overview' && (editingDraft ? <div className="wb-ref-tab-body wb-ref-edit-form">
                   <div className="wb-ref-two-col">
@@ -1005,7 +988,7 @@ export function DouyinDownloader({
                         options={Object.entries(FINISH_LABELS).map(([value, label]) => ({value, label}))}
                       />
                     </label>
-                    {!perSegment && <label className="wb-field">
+                    {!hasMotionGuideVersion && <label className="wb-field">
                       <span>视觉载体架构</span>
                       <Select
                         className="workbench-select"
@@ -1133,13 +1116,6 @@ export function DouyinDownloader({
                     />
                   </label>
                 </div> : <div className="wb-ref-tab-body">
-                  <div className="wb-ref-section-head">
-                    <span>{analysis.evidence?.segments?.length
-                      ? `${analysis.evidence.segments.length} 个片段 · ${analysis.evidence.rules?.length || 0} 条表现规则 · ${analysis.evidence.conflicts?.length || 0} 处冲突`
-                      : '尚无逐段证据，可在本机补充'}</span>
-                    <button className="text-button" type="button" disabled={refining || savingEdit}
-                      onClick={() => {setRefineOpen(false); setActiveTab('evidence');}}>查看逐段证据</button>
-                  </div>
                   <ReferenceMetrics telemetry={analysis.telemetry}/>
 
                   {/* 6-Color Palette Strip */}
@@ -1167,7 +1143,7 @@ export function DouyinDownloader({
                     {analysis.visualSystem?.visualNotes && <p className="wb-ref-note">{analysis.visualSystem.visualNotes}</p>}
                   </div>
 
-                  {perSegment && <section className="wb-ref-section">
+                  {hasMotionGuideVersion && <section className="wb-ref-section">
                     <div className="wb-ref-section-head"><span>Vibe Motion · 全片风格手册</span></div>
                     <div className="wb-ref-kf-strip">
                       {(analysis.telemetry?.keyframes || []).filter(kf => analysis.visualSystem?.sampleIndices?.includes(kf.index)).map(kf =>
@@ -1176,7 +1152,7 @@ export function DouyinDownloader({
                           <span className="wb-mono">{formatDuration(kf.time)}</span>
                         </button>)}
                     </div>
-                    <dl className="wb-evidence-notes">
+                    <dl className="wb-ref-guide-notes">
                       {motionFields.map(([key, label]) => {
                         const value = analysis.visualSystem?.motionGuide?.[key];
                         return value && <div key={key}><dt>{label}</dt><dd>{value}</dd></div>;
@@ -1204,7 +1180,7 @@ export function DouyinDownloader({
                   {(analysis.telemetry?.keyframes || []).length > 0 && <div className="wb-ref-section">
                     <div className="wb-ref-section-head">
                       <span>关键帧时间轴</span>
-                      <span className="wb-mono wb-muted">共检测 {analysis.telemetry?.detectedCuts ?? 0} 个切镜点</span>
+                      <span className="wb-mono wb-muted">共检测 {analysis.telemetry?.detectedCuts ?? 0} 个候选切点</span>
                     </div>
                     <div className="wb-ref-kf-strip">
                       {analysis.telemetry.keyframes.map(kf => <button
@@ -1232,7 +1208,7 @@ export function DouyinDownloader({
                         />
                       </label>
                       <label className="wb-field">
-                        <span>节奏呼吸与切镜密度</span>
+                        <span>原片节奏与切镜密度</span>
                         <textarea
                           rows={3}
                           maxLength={160}
@@ -1259,29 +1235,6 @@ export function DouyinDownloader({
                         />
                       </label>
                     </div>
-
-                    {!perSegment && <div className="wb-ref-two-col">
-                      <label className="wb-field">
-                        <span>建议最少镜数（4–10）</span>
-                        <input
-                          type="number"
-                          min={4}
-                          max={10}
-                          value={editingDraft.editingGrammar.minScenes}
-                          onChange={e => setEditingDraft(d => ({...d, editingGrammar: {...d.editingGrammar, minScenes: e.target.value}}))}
-                        />
-                      </label>
-                      <label className="wb-field">
-                        <span>建议最多镜数（4–10）</span>
-                        <input
-                          type="number"
-                          min={4}
-                          max={10}
-                          value={editingDraft.editingGrammar.maxScenes}
-                          onChange={e => setEditingDraft(d => ({...d, editingGrammar: {...d.editingGrammar, maxScenes: e.target.value}}))}
-                        />
-                      </label>
-                    </div>}
 
                     <div className="wb-ref-section">
                       <div className="wb-ref-section-head">
@@ -1365,7 +1318,7 @@ export function DouyinDownloader({
                         <p>{analysis.editingGrammar?.hookStructure}</p>
                       </div>
                       <div className="wb-ref-card">
-                        <span>节奏呼吸与切镜密度</span>
+                        <span>原片节奏与切镜密度</span>
                         <p>{analysis.editingGrammar?.pacingSummary}</p>
                       </div>
                       <div className="wb-ref-card">
@@ -1382,7 +1335,7 @@ export function DouyinDownloader({
                       <div className="wb-ref-section-head">
                         <span>镜头原型分布</span>
                         <span className="wb-mono wb-muted">
-                          {perSegment ? '按口播与片段节奏安排镜数' : `建议新片拆 ${(analysis.editingGrammar?.targetSceneCount || [6, 10]).join('–')} 镜`}
+                          新片默认按口播安排镜数
                         </span>
                       </div>
                       <div className="wb-ref-shot-list">
@@ -1536,7 +1489,7 @@ export function DouyinDownloader({
                 <div>
                   <strong>拆解参考片风格</strong>
                   <p className="wb-muted-copy">
-                    关键帧和音频将发送至配置的分析及转写服务，可能产生费用。
+                    关键帧和连续画面将发送至拆解模型。使用云端转写时，音频也会发送至转写服务，可能产生费用。
                   </p>
                 </div>
 

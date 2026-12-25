@@ -16,10 +16,10 @@ import time
 from uuid import uuid4
 from urllib.parse import urlsplit
 
-from . import collage, usage, direction
+from . import collage, usage, direction, pace, quick_motion
 from .commercial import VERSION as CINEMA_VERSION, narration_slice
 from .contracts import can_resume, article_url, normalize, x_post_url, pasted_article, validate_draft, validate_script, validate_storyboard
-from .styles import resolve_style, video_preset_snapshot
+from .styles import directed_style, resolve_style, video_preset_snapshot
 from .picture_cache import ReviewRenderer
 from .production import DEFAULT_SCRIPT_PROMPT, LEGACY_SCRIPT_PROMPT, ModelTimeout, Production
 from .job_store import JobStore
@@ -927,7 +927,12 @@ class Jobs:
                     "spoken": spoken,
                     "beats": beats,
                 })
+            target, limit = pace.budget(timeline["frames"] / fps, requested_interval=job.get("requestedShotInterval"))
+            evidence = sum(s["shotType"] == "evidence" for s in scenes)
+            budget = {"target": target, "limit": limit, "drawings": len(scenes) - evidence, "evidence": evidence,
+                      "short": [s["index"] + 1 for s in aligned if s["duration"] < 3]}
             return {
+                **({"budget": budget} if not live else {}),
                 "version": job["version"],
                 "fps": fps,
                 "frames": timeline["frames"],
@@ -1135,7 +1140,7 @@ class Jobs:
                 raise ValueError("请选择跟随创意、内置风格或参考片。")
             job.pop("shotBatch", None)
             job.update(stage="storyboard", storyboardPhase="text_generating", matchStyle=automatic,
-                       feedback="", pendingScene=None, savedShots=None)
+                       feedback="", pendingScene=None, savedShots=None, requestedShotInterval=None)
             return self._enqueue(job)
         if (job["stage"], job["status"]) == ("storyboard", "review"):
             if action == "approve_storyboard_text" and phase == "text_review":
@@ -1151,8 +1156,15 @@ class Jobs:
                 (self.folder(job_id) / "key-sample.json").unlink(missing_ok=True)
                 job.pop("shotBatch", None)
                 if data.get("produceAll") is True:
-                    job.update(storyboardPhase="sample_generating", sampleScene=artifact["recommended"],
-                               shotRevision=uuid4().hex, produceAll=True, feedback="", savedShots=None)
+                    # In automatic mode the full audit can check every cut together.
+                    # A manually approved sample still has its own immutable checkpoint.
+                    parallel = job.get("fastStoryboard") and all(
+                        s.get("direction", {}).get("transition") == "cut" for s in scenes)
+                    job.update(storyboardPhase="visual_generating" if parallel else "sample_generating",
+                               sampleScene=artifact["recommended"], shotRevision=uuid4().hex,
+                               produceAll=True, feedback="", savedShots=None)
+                    if parallel:
+                        job["shotConcurrency"] = self.shot_concurrency()
                     return self._enqueue(job)
                 job.update(storyboardPhase="key_setup", version=job["version"] + 1, feedback="", produceAll=False)
                 return self.save(job)
@@ -1445,6 +1457,11 @@ class Jobs:
                         and "scenes" in data):
                     raise Conflict("请先用模型拆解生成分镜。")
                 model = self.storyboard_provider().resolve_choice(data.get("model"), data.get("reasoningEffort", "high")) if self.model_provider else None
+                profile, automatic = _visual_selection(data, reference_profile)
+                interval = None
+                if scenario and data.get("matchReferencePace") is True:
+                    selected = profile if automatic or profile is not None else self._read_optional(job_id, "reference-style.json")
+                    interval = pace.reference_interval(selected)
                 if model:
                     job.update(storyboardModelId=model["id"], storyboardReasoningEffort=model["effort"],
                                storyboardModelBaseUrl=model["baseUrl"], storyboardModelApi=model["api"])
@@ -1457,14 +1474,15 @@ class Jobs:
                 feedback = data.get("feedback", "")
                 if not isinstance(feedback, str) or len(feedback) > 500:
                     raise ValueError("修改意见最多 500 字。")
-                profile, automatic = _visual_selection(data, reference_profile)
                 if profile is not None:
                     self.write_artifact(self.folder(job_id), "reference-style.json", profile)
                     job["referenceProfile"] = _style_summary(profile)
                 if scenario:
                     saved = job.get("referenceProfile") or {}
                     job["matchStyle"] = automatic or bool(saved.get("automatic"))
-                job.update(storyboardPhase="text_generating", feedback=feedback)
+                job["fastStoryboard"] = bool(scenario and job.get("productionMode") != "live_host"
+                                              and data.get("fastStoryboard") is True)
+                job.update(storyboardPhase="text_generating", feedback=feedback, requestedShotInterval=interval)
                 return self._enqueue(job)
             if action == "approve_storyboard_text" and (stage, status) == ("storyboard", "review") and job.get("storyboardPhase") == "text_review":
                 approved = self._read_optional(job_id, "approved.json")
@@ -1581,7 +1599,7 @@ class Jobs:
                     self.write_artifact(self.folder(job_id), "style.json", style)
                     job["visualStyle"] = {key: style[key] for key in ("label", "source", "skillId", "styleId") if key in style}
                 job.update(stage="storyboard", storyboardPhase="text_generating" if scenario else "complete",
-                           feedback=feedback, pendingScene=None)
+                           feedback=feedback, pendingScene=None, requestedShotInterval=None)
                 job.pop("shotBatch", None)
                 return self._enqueue(job)
             if action == "redo_scene" and (stage, status) == ("preview", "review"):
@@ -1692,7 +1710,8 @@ class Jobs:
         visual_field = "replicaVisuals" if replica else "cinema"
         sample = key_sample_timeline(timeline, key_index)
         first = key_index - sample.get("sampleSceneOffset", 0)
-        approved_indices = range(first, first + len(sample["scenes"]))
+        auto_key = self.read(job_id).get("produceAll") and not (folder / "key-sample.json").exists()
+        approved_indices = () if auto_key else range(first, first + len(sample["scenes"]))
         audit_lock = RLock()
 
         def save_preview(index, scene):
@@ -1839,7 +1858,7 @@ class Jobs:
                                 if request and "repairBeats" not in request:
                                     item.pop("autoRepair", None)
                                 item.pop("request", None)
-                                if request and index == key_index and not live:
+                                if request and index == key_index and not live and "repairBeats" not in request:
                                     batch["keyPending"] = True
                         report(job, batch)
                     continue
@@ -1886,7 +1905,9 @@ class Jobs:
                         return
                     sample = self._read_optional(job_id, "key-sample.json")
                     updated_sample = key_sample_timeline(timeline, key_index)
-                    if live and sample and {**updated_sample, "hostLayoutIssues": []} == {**sample["timeline"], "hostLayoutIssues": []}:
+                    if auto_key and not sample:
+                        self.write_artifact(folder, "key-sample.json", {"sceneIndex": key_index, "timeline": updated_sample})
+                    elif live and sample and {**updated_sample, "hostLayoutIssues": []} == {**sample["timeline"], "hostLayoutIssues": []}:
                         if updated_sample != sample["timeline"]:
                             self.write_artifact(folder, "key-sample.json", {**sample, "timeline": updated_sample})
                     elif not sample or sample["timeline"] != updated_sample:
@@ -1908,7 +1929,7 @@ class Jobs:
                         cached.unlink(missing_ok=True)
                     stamp = now_ms()
                     self._end_stage(job, stamp)
-                    job.update(stage="preview", status="review", storyboardPhase="complete", pendingScene=None,
+                    job.update(stage="preview", status="review", storyboardPhase="complete", pendingScene=None, produceAll=False,
                                stageStartedAt=None, progress=None, progressText=None, feedback="", error=None,
                                finishedAt=None, version=job["version"] + 1)
                     self.save(job)
@@ -2251,8 +2272,12 @@ class Jobs:
             if not self.model_provider:
                 return None
             if storyboard and job.get("storyboardModelId"):
-                return self.storyboard_provider().runtime_config(job["storyboardModelId"], job.get("storyboardReasoningEffort", "high"),
-                                                          job.get("storyboardModelBaseUrl"), job.get("storyboardModelApi"))
+                config = self.storyboard_provider().runtime_config(
+                    job["storyboardModelId"], job.get("storyboardReasoningEffort", "high"),
+                    job.get("storyboardModelBaseUrl"), job.get("storyboardModelApi"))
+                if job.get("fastStoryboard"):
+                    config["fastStoryboard"] = True
+                return config
             return self.model_provider.runtime_config(job.get("modelId"), job.get("reasoningEffort", "high"),
                                                       job.get("modelBaseUrl"), job.get("modelApi"))
 
@@ -2403,9 +2428,14 @@ class Jobs:
                         write("reference-style.json", ref_data)
                         job = self.update(job_id, referenceProfile=summary, matchStyle=False, progressText=None)
                         self.append_log(job_id, f"AI 原创画风「{summary['name']}」：{summary['reason']}")
+                    if phase == "text_generating" and job.get("fastStoryboard") and ref_data:
+                        upgraded = directed_style(ref_data)
+                        if upgraded is not ref_data:
+                            ref_data = upgraded
+                            write("reference-style.json", ref_data)
                     # A new plan can migrate old footage. Never reinterpret approved playback.
                     if phase == "text_generating" and (ref_data or {}).get("referenceId") and not direction.is_v3(ref_data):
-                        self.append_log(job_id, "正在为本次分镜补充分析参考片的画面和剪辑节奏。")
+                        self.append_log(job_id, "正在为本次分镜补充分析参考片的画风、构图与动作。")
 
                         def measured(percent, message):
                             self._check_cancel(job_id)
@@ -2463,6 +2493,8 @@ class Jobs:
                                     self.update(job_id, progress=95, progressText="正在整理全片分镜…")
 
                             extra_ref["cache_folder"] = folder
+                            if job.get("requestedShotInterval") is not None:
+                                extra_ref["requested_interval"] = job["requestedShotInterval"]
                             extra_ref["should_stop"] = lambda: self._drawing_stopped(job_id)
                             extra_ref["on_progress"] = report_chapters
                         scenes = producer.scenario_storyboard(
@@ -2512,6 +2544,7 @@ class Jobs:
                     if directed:
                         drawing_model = model_config(storyboard=True)
                         prompt_revision = hashlib.sha256(Path(direction.__file__).read_bytes() +
+                                                       Path(quick_motion.__file__).read_bytes() +
                                                        Path(__file__).with_name("production.py").read_bytes()).hexdigest()
                         asset_hashes = {}
                         for k, asset in timeline["assets"].items():
@@ -2520,7 +2553,8 @@ class Jobs:
 
                         style_guide = direction.style_guide(ref_data)
                         frame_hashes = [hashlib.sha256(f["data"].encode()).hexdigest() for f in frames]
-                    if phase == "sample_generating":
+                    parallel = phase == "visual_generating" and job.get("produceAll") and not sample
+                    if phase == "sample_generating" or parallel:
                         index = job["sampleScene"]
                     elif phase in ("scene_redo", "visual_generating") and sample:
                         index = sample["sceneIndex"]
@@ -2802,7 +2836,7 @@ class Jobs:
                         if replica and self._pause_boundary(job_id):
                             return
                         self.update(job_id, progress=75, progressText=f"正在检查关键镜头画面（第 {index + 1} 镜）")
-                        if replica and not live and not directed:
+                        if replica and not live and (not directed or len(candidate["scenes"]) == 1):
                             check_replica_sample(index)
                         else:
                             check_visuals(sample_index=index)
@@ -2822,7 +2856,7 @@ class Jobs:
                                           progressText="正在制作全片动画", shotConcurrency=self.shot_concurrency())
                         if self._pause_boundary(job_id):
                             return
-                    if not job.get("shotBatch") or live:
+                    if (not job.get("shotBatch") or live) and not parallel:
                         if not current_sample:
                             raise ValueError("请按参考片重新生成关键镜头试看。")
                         sample_project = sample["timeline"]

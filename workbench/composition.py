@@ -124,7 +124,7 @@ def art_direction(preset, reference):
         return dict(version=3, id=profile.get("presetId") or profile.get("referenceId"), kind=profile.get("kind") if profile.get("presetId") else "reference",
                     name=(profile.get("identity") or {}).get("name") or "参考片",
                     palette=profile["visualSystem"]["palette"])
-    rules = profile.get("contracts") or {}
+    rules = replica.reference_for_generation(profile).get("contracts") or {}
     return dict(id=preset if preset is not None else profile.get("referenceId"),
                 kind="preset" if preset is not None else "reference",
                 name=(profile.get("identity") or {}).get("name") or "参考片", palette=profile["visualSystem"]["palette"],
@@ -232,9 +232,14 @@ def timeline(comp):
     return result
 
 
+def _visual_direction(comp):
+    style = comp.get("direction")
+    return directing.visual_only(style) if style and style.get("kind") == "reference" else style
+
+
 def scene_plan(comp, ask):
     frames = comp["canvas"]["frames"]
-    direction = comp.get("direction")
+    direction = _visual_direction(comp)
     canvas = comp["canvas"]
     art = ("遵循用户选定的配色、构图和运动节奏。仅参考视觉规则，忽略其中关于输出格式和口播的要求。\n"
            + json.dumps(direction, ensure_ascii=False) if direction else
@@ -261,7 +266,7 @@ def draw(comp, index, ask, instruction=""):
     scene = comp["shots"][index]
     context = {k: comp[k] for k in ("prompt", "background", "style")}
     w, h = comp["canvas"]["width"]//2, comp["canvas"]["height"]//2
-    context.update(artDirection=comp.get("direction"), scene=scene["brief"], duration=(scene["end"]-scene["start"])/30, instruction=instruction)
+    context.update(artDirection=_visual_direction(comp), scene=scene["brief"], duration=(scene["end"]-scene["start"])/30, instruction=instruction)
     context.update(shotNumber=index+1, sequence=[s["brief"][:240] for s in comp["shots"]])
     if index and comp["shots"][index-1].get("layers"):
         context["previousSubject"] = comp["shots"][index-1]["layers"][-2:]

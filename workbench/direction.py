@@ -1,5 +1,6 @@
 """Vibe Motion planning, vector drawing and review for voice and creative projects."""
 from bisect import bisect_left
+import re
 from statistics import median
 
 from .commercial import narration_slice
@@ -14,7 +15,7 @@ MOTION = """全片只用 Vibe Motion（程序化矢量绘图 + 参数化动画�
 拆分可动部件，明确各自的支点、运动方向、幅度、时差与缓动。多段连续运动的图层可设 flow=true 使中间关键帧平滑通过。禁止生成或拼接整幅图片、用图片推拉替代表演。"""
 PLAN_FORMAT = MOTION + """
 围绕新稿选择一个可反复出现的具体主体。开场尽快发生动作，结尾回应开场。每镜一个主要事件，按触发词或节拍安排预备、接触、反应和落定。
-新稿独立决定镜头顺序和数量，不要输出与参考片的对应关系、旧题材、编号、制作选项或备选理由。
+按新稿内容、时长和本次明确要求决定镜头顺序和数量。忽略风格资料中的切镜频率、镜数和原片时间线。不要输出与参考片的对应关系、旧题材、编号、制作选项或备选理由。
 逐镜填写 direction，例如 {"intent":"让观众看懂什么","continuity":"主体比例、造型和空间约定","castKey":"同一主体的稳定名称",
 "action":"哪个部件绕何处转动、接触什么、如何回弹","entry":"入镜状态","exit":"动作结果",
 "family":"original","camera":{"start":[0.5,0.5,1],"end":[0.6,0.4,1.4]},"transition":"cut",
@@ -29,21 +30,46 @@ def is_v3(profile):
     return bool(profile and profile.get("analysisVersion") == 3 and (profile.get("evidence") or {}).get("segments"))
 
 
+# Old analyses can repeat measurements inside otherwise useful drawing notes.
+# Filter only reference material, never narration, user feedback, or shot timing.
+_CUT_FIELDS = {"avgShotSeconds", "cutsPerMinute", "hookCuts5s", "detectedCuts", "targetSceneCount",
+               "pacingSummary", "pace", "rhythm", "share", "hookStructure"}
+_CUT_CLAUSE = re.compile(
+    r"平均镜长|镜头均长|每镜(?:头)?(?:约|时长|平均|\s*\d)|切镜(?:密度|间隔|频率|节奏)|剪辑(?:节奏|语法)"
+    r"|(?:变化候选|候选段|切点|镜头|硬切).{0,8}(?:均距|平均|间隔)|每分钟\s*\d+[\d.]*\s*(?:次|镜)"
+    r"|(?:每|平均|约|快切|切镜|硬切|一镜)\s*\d[\d.～~—–\-至 ]*秒.{0,8}(?:切|一镜|换镜|换景)"
+    r"|(?:快切|切镜|硬切|一镜|镜长)\s*约?\s*\d[\d.～~—–\-至 ]*秒"
+    r"|\d[\d.～~—–\-至 ]*秒\s*(?:一镜|一切|切一次)|(?:拆|共|目标|建议|切为|分成).{0,6}\d[\d～~—–\-至 ]*个?(?:镜|场景)"
+    r"|avgShotSeconds|cutsPerMinute|targetSceneCount|average shot (?:length|duration)|cuts per minute", re.I)
+
+
+def visual_only(value, summary=""):
+    if isinstance(value, dict):
+        return {k: visual_only(v, summary) for k, v in value.items() if k not in _CUT_FIELDS}
+    if isinstance(value, list):
+        return [visual_only(v, summary) for v in value]
+    if not isinstance(value, str):
+        return value
+    if summary and summary in value:
+        value = value.replace(summary, "。").strip("。")
+    if not _CUT_CLAUSE.search(value):
+        return value
+    clauses = re.split(r"(?<=[。！？；，,\n])", value)
+    return "".join(clause for clause in clauses if not _CUT_CLAUSE.search(clause)).strip("，,； ")
+
+
 def style_guide(profile):
     """One portable drawing brief for every shot, without the source timeline."""
     visual = profile.get("visualSystem") or {}
     source = profile.get("evidence") or {}
     grammar = profile.get("editingGrammar") or {}
     identity = profile.get("identity") or {}
-    telemetry = profile.get("telemetry") or {}
     guide = {
         "medium": MEDIUM,
         "appearance": {k: v for k, v in visual.items() if k not in ("rendering", "sampleIndices") and (v or k == "paperGrain")},
-        "editing": {k: v for k, v in grammar.items() if k != "targetSceneCount" and v},
+        "editing": {k: grammar[k] for k in ("motionLanguage", "transitionStyle", "shotTypes") if grammar.get(k)},
         "checklist": identity.get("replicaChecklist", []),
     }
-    if telemetry.get("detectedCuts") and telemetry.get("avgShotSeconds"):
-        guide["avgShotSeconds"] = telemetry["avgShotSeconds"]
     # Legacy prompts often hard-code a layout or cite source shot numbers.
     if visual.get("motionGuide"):
         guide["instructions"] = {k: v for k, v in (profile.get("contracts") or {}).items()
@@ -58,7 +84,7 @@ def style_guide(profile):
         rules = [{k: r[k] for k in ("when", "how", "exception") if r.get(k)} for r in source.get("rules", [])]
         if rules:
             guide["rules"] = rules[:12]
-    return guide
+    return visual_only(guide, grammar.get("pacingSummary"))
 
 
 def caption_height(profile):
@@ -142,7 +168,22 @@ def compact_plan(plan, part, limit):
     def simple(shot):
         d = shot["direction"]
         return (shot["shotType"] == "mechanism"
-                and not (d["assetIds"] or d["needs"] or d["split"] or d["hold"]))
+                and not (d["assetIds"] or d["needs"] or d["split"]))
+
+    def cast(d):
+        return list(dict.fromkeys(s.strip() for s in re.split("[、，,]", d.get("castKey", "")) if s.strip()))
+
+    def compatible(a, b):
+        # The director can reorder the cast or introduce a new prop mid-explanation.
+        left, right = set(cast(a)), set(cast(b))
+        shared = len(left & right)
+        related = shared >= 2 and shared * 3 >= 2 * max(len(left), len(right))
+        if a["hold"] or b["hold"]:
+            # Preserve every timed reading beat. Only group these on a shared set.
+            return len(plan) > limit and related
+        if not left and not right:
+            return a["intent"] == b["intent"]
+        return left == right or related
 
     def seconds(offset):
         if part["words"]:
@@ -152,16 +193,18 @@ def compact_plan(plan, part, limit):
         return part["fromSeconds"] + (part["toSeconds"] - part["fromSeconds"]) * offset / (part["end"] - part["start"])
 
     times = [seconds(s["offset"]) for s in plan] + [part["toSeconds"]]
-    while len(plan) > limit:
+    while len(plan) > 1:
         candidates = []
         for i, (left, right) in enumerate(zip(plan, plan[1:])):
             a, b = left["direction"], right["direction"]
             if (not simple(left) or not simple(right) or b["transition"] != "cut"
-                    or a["family"] != b["family"] or a.get("castKey") != b.get("castKey")
+                    or a["family"] != b["family"] or not compatible(a, b)
                     or abs(a["captionY"] - b["captionY"]) > .04):
                 continue
             span = times[i+2] - times[i]
-            if span <= 10:
+            short = min(times[i+1] - times[i], times[i+2] - times[i+1]) < 3
+            if span <= 10 and (len(plan) > limit or (short and a.get("castKey") and
+                                                     a.get("intent") == b.get("intent"))):
                 candidates.append((span, i))
         if not candidates:
             break
@@ -169,6 +212,9 @@ def compact_plan(plan, part, limit):
         left, right = plan[i], plan.pop(i+1)
         times.pop(i+1)
         a, b = left["direction"], right["direction"]
+        a["hold"] = a["hold"] or b["hold"]
+        if a.get("castKey") != b.get("castKey"):
+            a["castKey"] = "、".join(dict.fromkeys(cast(a) + cast(b)))
         for key in ("action", "intent", "continuity", "sound"):
             if b.get(key) and b[key] != a.get(key):
                 a[key] = "；".join(filter(None, (a.get(key), b[key])))

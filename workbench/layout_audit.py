@@ -23,7 +23,25 @@ class Quiet(SimpleHTTPRequestHandler):
 def intersects(a, b):
     w = min(a['x'] + a['width'], b['x'] + b['width']) - max(a['x'], b['x'])
     h = min(a['y'] + a['height'], b['y'] + b['height']) - max(a['y'], b['y'])
-    return w > 2 and h > 2
+    if w <= 2 or h <= 2:
+        return False
+    if not (a.get('corners') or b.get('corners')):
+        return True
+
+    def corners(box):
+        x, y = box['x'], box['y']
+        right, bottom = x + box['width'], y + box['height']
+        return box.get('corners') or [(x, y), (right, y), (right, bottom), (x, bottom)]
+
+    # A separating axis on either rectangle rules out a collision.
+    first, second = corners(a), corners(b)
+    for quad in (first, second):
+        for (x, y), (u, v) in zip(quad[:2], quad[1:3]):
+            nx, ny = y - v, u - x
+            p, q = ([i*nx + j*ny for i, j in points] for points in (first, second))
+            if min(max(p), max(q)) <= max(min(p), min(q)) + 2 * math.hypot(nx, ny):
+                return False
+    return True
 
 
 def inspect(boxes, width=1080, height=1920, caption_safe=1550, *, caption_center=None, include_parts=False):

@@ -39,8 +39,8 @@ def scope(**fields):
         _current.reset(token)
 
 
-def submit(pool, fn, *args):
-    return pool.submit(copy_context().run, fn, *args)
+def submit(pool, fn, *args, **kwargs):
+    return pool.submit(copy_context().run, fn, *args, **kwargs)
 
 
 def active():

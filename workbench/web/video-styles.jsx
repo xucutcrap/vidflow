@@ -261,7 +261,7 @@ export function VisualChoice({value: selection = {}, onChange, disabled, saved: 
   const active = preset || (!value.referenceId && saved?.kind === 'preset' && videoPresets[saved.id]);
   const label = preset?.name || (value.referenceId ? reference?.name ||
     (loadingProps.profilesLoading ? '正在加载参考片…' : '参考片不可用，请重选') : saved?.name || '跟随创意');
-  const detail = active ? active.look : selectedId ? reference?.sourceTitle || saved?.sourceTitle || '沿用参考片的画法与节奏'
+  const detail = active ? active.look : selectedId ? reference?.sourceTitle || saved?.sourceTitle || '沿用参考片的画法与镜内动作'
     : 'AI 根据内容自由设计画面与动效';
   function apply(choice) {
     if (onRegenerate) {

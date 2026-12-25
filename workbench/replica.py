@@ -113,7 +113,7 @@ def upgrade_comic_profile(profile):
 
 
 def reference_for_generation(profile):
-    """Adapt legacy mascot descriptions only in style instructions, never in project content."""
+    """Project saved style instructions without modifying library data or approved work."""
     if profile.get("kind") in ("preset", "original"):
         return profile
 
@@ -128,8 +128,22 @@ def reference_for_generation(profile):
         return re.sub(r"(?:橘白|橙白|灰白)?((?:像素|体素)+)(?:小猫|猫咪|猫(?!头鹰|粮)|小狗|狗狗|萌宠|吉祥物|角色)",
                       r"\1引导员", value).replace("萌宠", "引导员")
 
-    return {**profile, **{key: neutralize(profile[key]) for key in
-                          ("identity", "visualSystem", "editingGrammar", "contracts") if key in profile}}
+    grammar = neutralize(profile.get("editingGrammar") or {})
+    summary = grammar.get("pacingSummary")
+    visual = {key: neutralize(profile[key]) for key in ("identity", "visualSystem", "contracts") if key in profile}
+    telemetry = profile.get("telemetry") or {}
+    return {**profile, **direction.visual_only(visual, summary), "editingGrammar": grammar,
+            "telemetry": {k: telemetry[k] for k in ("width", "height", "keyframes") if k in telemetry}}
+
+
+def compile_for_prompt(profile, *, portrait=None):
+    """Keep playback snapshots compatible while excluding source timing from model input."""
+    rendered = compile_reference(profile, portrait=portrait)
+    rendered.pop("avgShotSeconds", None)
+    rendered.pop("hookCuts5s", None)
+    if profile.get("kind") not in ("preset", "original"):
+        return direction.visual_only(rendered, (profile.get("editingGrammar") or {}).get("pacingSummary"))
+    return rendered
 
 
 def checkpoint_path(index, scene, narration, reference, revision=None):
