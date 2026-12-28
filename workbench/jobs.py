@@ -26,7 +26,7 @@ from .picture_cache import ReviewRenderer
 from .production import DEFAULT_SCRIPT_PROMPT, LEGACY_SCRIPT_PROMPT, ModelTimeout, Production
 from .job_store import JobStore
 from .media import build_timeline
-from .model_provider import DEFAULT_SHOT_CONCURRENCY
+from .model_provider import DEFAULT_SHOT_CONCURRENCY, DEFAULT_VOICE_MODEL, VOICE_CATALOG
 from .evidence import ASSET_FILE, MAX_ASSETS, MAX_UPLOAD, ingest
 from . import host_effects, recording
 from .host_timeline import HOST_FRAMING_VERSION, compile_live, remap_host_beats, review_layout
@@ -39,7 +39,6 @@ from .scenarios import (ACTIVE_SCENARIOS, DEFAULT_SCENARIO, EXPLAINER_ART, EXPLA
                         sample_timeline as key_sample_timeline)
 
 
-VOICE_CATALOG = json.loads((Path(__file__).parent / "voice-catalog.json").read_text(encoding="utf-8"))
 UPLOADED_VOICE = "uploaded_voice"
 SHOT_EDITS = ("title", "visualAction", "camera")
 SHOT_ACTIONS = ("retry_visual_shot", "redo_visual_shot", "approve_revised_key")
@@ -122,6 +121,13 @@ class Jobs:
     def storyboard_provider(self):
         provider = self.model_provider
         return provider.module("storyboard") if hasattr(provider, "module") else provider
+
+    def _choose_storyboard_model(self, job, model_id=None, effort=None):
+        if self.model_provider:
+            choice = self.storyboard_provider().resolve_choice(
+                model_id, effort if effort is not None else job.get("storyboardReasoningEffort", "high"))
+            job.update(storyboardModelId=choice["id"], storyboardReasoningEffort=choice["effort"],
+                       storyboardModelBaseUrl=choice["baseUrl"], storyboardModelApi=choice["api"])
 
     def shot_concurrency(self):
         read_setting = getattr(self.model_provider, "storyboard_concurrency", None)
@@ -860,9 +866,7 @@ class Jobs:
 
     def _enqueue(self, job):
         stamp = now_ms()
-        if (self.model_provider and job.get("stage") not in ("article", "recording", "final")
-                and not (job.get("stage") == "storyboard" and job.get("storyboardModelId"))
-                and not job.get("modelId") and not job.get("recordingOperation") and not job.get("voiceUpload")):
+        if self.model_provider and job.get("stage") == "script" and not job.get("modelId"):
             model = self.model_provider.resolve_choice(None, "high")
             job.update(modelId=model["id"], reasoningEffort=model["effort"],
                        modelBaseUrl=model["baseUrl"], modelApi=model["api"])
@@ -1071,6 +1075,8 @@ class Jobs:
             raise ValueError("请选择一个有效镜头。")
         item = batch["shots"][str(index)]
         is_key = index == batch["keyIndex"]
+        if status in ("failed", "paused", "cancelled", "review") and action != "approve_revised_key":
+            self._choose_storyboard_model(job)
         if action == "approve_revised_key":
             if (not is_key or not batch.get("keyPending") or item.get("request") or item.get("error")
                     or data.get("preview") != item.get("preview")):
@@ -1172,6 +1178,7 @@ class Jobs:
             if not self._has_voice(job_id):
                 raise Conflict("当前口播声音不可用，请返回口播步骤检查素材。")
             profile, automatic = _visual_selection(data, reference_profile)
+            self._choose_storyboard_model(job)
             if profile is not None:
                 self.write_artifact(self.folder(job_id), "reference-style.json", profile)
                 job["referenceProfile"] = _style_summary(profile)
@@ -1184,6 +1191,8 @@ class Jobs:
         if (job["stage"], job["status"]) == ("storyboard", "review"):
             if action == "approve_storyboard_text" and phase == "text_review":
                 timeline = self._explainer_timeline(job, data.get("scenes"), data.get("hostEvents"), ready=True)
+                if data.get("produceAll") is True:
+                    self._choose_storyboard_model(job)
                 scenes = timeline["scenes"]
                 artifact = {"scenes": scenes, "recommended": recommend_sample(scenes),
                             "timing": [{"anchor": scene["anchor"], "start": scene["start"] / timeline["fps"],
@@ -1212,12 +1221,14 @@ class Jobs:
                 index = data.get("sceneIndex", record.get("recommended"))
                 if type(index) is not int or not 0 <= index < len(record.get("scenes", [])):
                     raise ValueError("请选择一个有效的关键镜头。")
+                self._choose_storyboard_model(job)
                 job.update(storyboardPhase="sample_generating", sampleScene=index, shotRevision=uuid4().hex, produceAll=False)
                 return self._enqueue(job)
             if action == "approve_key_sample" and phase == "sample_review":
                 sample = self._read_optional(job_id, "key-sample.json")
                 if not sample:
                     raise Conflict("请先生成关键镜头试看。")
+                self._choose_storyboard_model(job)
                 if not self._visuals_current(job, sample["timeline"]):
                     job.update(storyboardPhase="sample_generating", sampleScene=sample["sceneIndex"])
                     return self._enqueue(job)
@@ -1252,6 +1263,7 @@ class Jobs:
                 raise Conflict("请返回分镜编辑并确认分镜。")
             old_sample = self._read_optional(job_id, "key-sample.json") or {}
             index = old_sample.get("sceneIndex", record.get("recommended", 0))
+            self._choose_storyboard_model(job)
             job.update(stage="storyboard", storyboardPhase="sample_generating", sampleScene=index)
             return self._enqueue(job)
         if action in ("generate_style_sample", "approve_style_sample", "approve_style", "upgrade_visuals"):
@@ -1388,8 +1400,8 @@ class Jobs:
                     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 3000:
                         raise ValueError("请输入 1–3000 字的口播提示词。")
                     job["scriptPrompt"] = prompt
-                if self.model_provider and "model" in data:
-                    model = self.model_provider.resolve_choice(data["model"], data.get("reasoningEffort", "high"))
+                if self.model_provider:
+                    model = self.model_provider.resolve_choice(data.get("model"), data.get("reasoningEffort", job.get("reasoningEffort", "high")))
                     job.update(modelId=model["id"], reasoningEffort=model["effort"],
                                modelBaseUrl=model["baseUrl"], modelApi=model["api"])
                 existing_draft = job.get("draft") or {}
@@ -1446,7 +1458,9 @@ class Jobs:
                     job.update(version=job["version"] + 1, error=None)
                     return self.save(job)
                 if action == "preview_voice" and job.get("productionMode") != UPLOADED_VOICE:
-                    model, voice, seconds = data.get("model"), data.get("voice"), data.get("seconds")
+                    voice, seconds = data.get("voice"), data.get("seconds")
+                    model = data.get("model") or (self.model_provider.voice_public()["model"]
+                                                 if self.model_provider else DEFAULT_VOICE_MODEL)
                     supported = any(item["model"] == model and item["id"] == voice for item in VOICE_CATALOG["voices"])
                     if not supported or type(seconds) is not int or seconds not in (5, 10):
                         raise ValueError("请选择有效的模型、声音和试听时长。")
@@ -1495,15 +1509,12 @@ class Jobs:
                 if (job.get("productionMode") == "live_host" and job.get("storyboardPhase") == "text_setup"
                         and "scenes" in data):
                     raise Conflict("请先用模型拆解生成分镜。")
-                model = self.storyboard_provider().resolve_choice(data.get("model"), data.get("reasoningEffort", "high")) if self.model_provider else None
                 profile, automatic = _visual_selection(data, reference_profile)
                 interval = None
                 if scenario and data.get("matchReferencePace") is True:
                     selected = profile if automatic or profile is not None else self._read_optional(job_id, "reference-style.json")
                     interval = pace.reference_interval(selected)
-                if model:
-                    job.update(storyboardModelId=model["id"], storyboardReasoningEffort=model["effort"],
-                               storyboardModelBaseUrl=model["baseUrl"], storyboardModelApi=model["api"])
+                self._choose_storyboard_model(job, data.get("model"), data.get("reasoningEffort", "high"))
                 if "scenes" in data:
                     approved = self._program_script(job)
                     scenes = (scenario.validate({"scenes": data["scenes"]}, approved["narration"], self.evidence(job_id))
@@ -1534,6 +1545,7 @@ class Jobs:
                 return self.save(job)
             if action == "generate_style_sample" and (stage, status) == ("storyboard", "review") and job.get("storyboardPhase") in ("style", "sample_review"):
                 style = resolve_style(data.get("visualStyle"))
+                self._choose_storyboard_model(job)
                 self.write_artifact(self.folder(job_id), "style.json", style)
                 job["visualStyle"] = {key: style[key] for key in ("label", "source", "skillId", "styleId") if key in style}
                 job.update(storyboardPhase="sample_generating")
@@ -1542,6 +1554,7 @@ class Jobs:
                 sample = self._read_optional(job_id, "style-sample.json")
                 if not sample:
                     raise Conflict("请先生成画风试看。")
+                self._choose_storyboard_model(job)
                 # A pre-upgrade sample must be seen again before it can seed a new production.
                 next_phase = "visual_generating" if sample.get("design", {}).get("cinema") or not hasattr(self.production, "commercial_scene") else "sample_generating"
                 job.update(storyboardPhase=next_phase)
@@ -1549,15 +1562,10 @@ class Jobs:
             if action == "approve_style" and (stage, status) == ("storyboard", "review"):
                 if not self._has_voice(job_id):
                     raise Conflict("请先生成并确认完整配音。")
-                model = None
-                if self.model_provider:
-                    model = self.storyboard_provider().resolve_choice(data.get("model"), data.get("reasoningEffort", "high"))
                 style = resolve_style(data.get("visualStyle"))
+                self._choose_storyboard_model(job, data.get("model"), data.get("reasoningEffort", "high"))
                 self.write_artifact(self.folder(job_id), "style.json", style)
                 job["visualStyle"] = {key: style[key] for key in ("label", "source", "skillId", "styleId") if key in style}
-                if model:
-                    job.update(storyboardModelId=model["id"], storyboardReasoningEffort=model["effort"],
-                               storyboardModelBaseUrl=model["baseUrl"], storyboardModelApi=model["api"])
                 job.update(storyboardPhase="complete", feedback="", pendingScene=None)
                 return self._enqueue(job)
             if (action == "return_voice" and job.get("productionMode", "ai_voice") in ("ai_voice", UPLOADED_VOICE)
@@ -1601,6 +1609,7 @@ class Jobs:
             if action in ("approve", "upgrade_visuals") and (stage, status) == ("preview", "review"):
                 timeline = self._read_optional(job_id, "timeline.json") or {}
                 if hasattr(self.production, "commercial_scene") and timeline.get("cinemaVersion") != CINEMA_VERSION:
+                    self._choose_storyboard_model(job)
                     job.update(stage="storyboard", storyboardPhase="complete", feedback="", pendingScene=None)
                     return self._enqueue(job)
                 if action == "approve":
@@ -1632,6 +1641,7 @@ class Jobs:
                 feedback = data.get("feedback") or ""
                 if not isinstance(feedback, str) or len(feedback) > 500:
                     raise ValueError("画面意见最多 500 字。")
+                self._choose_storyboard_model(job)
                 if action == "change_style":
                     selection = data.get("visualStyle")
                     style = resolve_style(selection)
@@ -1649,12 +1659,18 @@ class Jobs:
                 feedback = data.get("feedback") or ""
                 if not isinstance(feedback, str) or len(feedback) > 500:
                     raise ValueError("镜头意见最多 500 字。")
+                self._choose_storyboard_model(job)
                 job.pop("shotBatch", None)
                 job.update(stage="storyboard", pendingScene=index, feedback=feedback)
                 if scenario:
                     job.update(storyboardPhase="scene_redo", shotRevision=uuid4().hex)
                 return self._enqueue(job)
             if action == "retry" and status == "failed":
+                if stage == "script" and self.model_provider:
+                    model = self.model_provider.resolve_choice(None, job.get("reasoningEffort", "high"))
+                    job.update(modelId=model["id"], modelBaseUrl=model["baseUrl"], modelApi=model["api"])
+                if stage == "storyboard" and not job.get("recordingOperation"):
+                    self._choose_storyboard_model(job)
                 if job.get("shotBatch") and job.get("storyboardPhase") == "visual_generating":
                     for item in job["shotBatch"]["shots"].values():
                         error = item.pop("error", None)
@@ -2335,12 +2351,13 @@ class Jobs:
                 job = self.read(job_id)
                 if job["status"] != "queued":
                     return
-                if (self.model_provider and job.get("stage") not in ("article", "recording", "final")
-                        and not (job.get("stage") == "storyboard" and job.get("storyboardModelId"))
-                        and not job.get("modelId") and not job.get("recordingOperation")):
+                if self.model_provider and job["stage"] == "script" and not job.get("modelId"):
                     model = self.model_provider.resolve_choice(None, job.get("reasoningEffort", "high"))
                     job.update(modelId=model["id"], reasoningEffort=model["effort"],
                                modelBaseUrl=model["baseUrl"], modelApi=model["api"])
+                if (job["stage"] == "storyboard" and not job.get("storyboardModelId")
+                        and not job.get("modelId") and not job.get("recordingOperation")):
+                    self._choose_storyboard_model(job)
                 if job.get("pauseRequested"):
                     job.update(status="paused", stageStartedAt=None, pauseRequested=False, finishedAt=None)
                     self.save(job)

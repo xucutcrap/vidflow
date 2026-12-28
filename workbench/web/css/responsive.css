@@ -299,8 +299,6 @@
   .wb-dy-monitor { width: min(100%, 230px); height: auto; }
   .wb-dy-detail-pane { grid-template-columns: minmax(0, 1fr); }
   .wb-ref-tabs { overflow-x: auto; }
-  .wb-dy-model-select { flex-wrap: wrap; }
-  .wb-dy-model-select .workbench-select { max-width: 100%; }
 }
 
 @media (max-width: 560px) {

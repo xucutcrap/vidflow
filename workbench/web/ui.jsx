@@ -9,6 +9,12 @@ export const effortOptions = [
   {value: 'max', label: '最高'},
 ];
 
+export function ModelSettingsLink({label, model, onClick}) {
+  return <button type="button" className="text-button wb-model-link" aria-haspopup="dialog" onClick={onClick}>
+    {model ? `${label} · ${model}` : `设置${label}`}
+  </button>;
+}
+
 const paths = {
   arrowDown: <path d="M12 4v15m-6-6 6 6 6-6"/>,
   external: <path d="M13 5h6v6m0-6-9 9M19 13v6H5V5h6"/>,

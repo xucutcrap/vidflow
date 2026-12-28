@@ -20,6 +20,7 @@
             if (!response.ok) return;
             const next = await response.json();
             if (version && (next.js !== version.js || next.html !== version.html)) {
+              if (document.documentElement.dataset.tutorialRecording) return;
               location.reload();
               return;
             }

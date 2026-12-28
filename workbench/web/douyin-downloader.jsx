@@ -1,7 +1,7 @@
 import {UsageLink, duration} from './usage';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Modal, Select} from 'antd';
-import {Icon, ReferenceSkeleton, SkeletonLines, selectClassNames, useMinSkeleton} from './ui';
+import {Icon, ModelSettingsLink, ReferenceSkeleton, SkeletonLines, selectClassNames, useMinSkeleton} from './ui';
 import {poll} from './api';
 import {NarrationRewrite, rewriteKey} from './narration-rewrite';
 import {drawingLabels} from './reference-evidence.mjs';
@@ -289,10 +289,7 @@ export function DouyinDownloader({
   const [polishError, setPolishError] = useState('');
   const [polishNotice, setPolishNotice] = useState('');
   const showLibrarySkeleton = useMinSkeleton(!engineInfo && !formError);
-  const visibleModels = modelProvider?.visibleModels || [];
-  const [analysisModel, setAnalysisModel] = useState(() => modelProvider?.defaultModel || '');
-  const selectedModel = visibleModels.includes(analysisModel) ? analysisModel
-    : visibleModels.includes(modelProvider?.defaultModel) ? modelProvider.defaultModel : visibleModels[0] || '';
+  const selectedModel = modelProvider?.hasApiKey ? modelProvider.defaultModel : '';
 
   const inputRef = useRef(null);
   const videoRef = useRef(null);
@@ -407,7 +404,7 @@ export function DouyinDownloader({
     setAnalyzingTrigger(true);
     setFormError('');
     try {
-      const updated = await request(`/api/douyin/downloads/${itemId}/analyze`, {modelId: selectedModel});
+      const updated = await request(`/api/douyin/downloads/${itemId}/analyze`, {});
       setItems(prev => prev.map(i => (i.id === updated.id ? updated : i)));
       setAnalysisMap(prev => {
         const copy = {...prev};
@@ -533,7 +530,6 @@ export function DouyinDownloader({
       const res = await request(`/api/douyin/downloads/${selectedItem.id}/analysis/refine`, {
         section: activeTab,
         instruction: refinePrompt.trim(),
-        modelId: selectedModel,
       });
       if (res?.item) {
         setItems(prev => prev.map(i => (i.id === res.item.id ? res.item : i)));
@@ -560,8 +556,10 @@ export function DouyinDownloader({
     Boolean(selectedItem?.hasAnalysis && !isAnalyzing && !analysis && !formError)
   );
   const activeTabLabel = TAB_DEFS.find(t => t.id === activeTab)?.label || '当前模块';
+  const tutorialWait = isDownloading ? `reference-download:${selectedItem.id}`
+    : isAnalyzing && !analysis ? `reference-analysis:${selectedItem.id}` : undefined;
 
-  return <section className="wb-workspace wb-page wb-ref-workspace" aria-labelledby="douyin-tool-title">
+  return <section className="wb-workspace wb-page wb-ref-workspace" aria-labelledby="douyin-tool-title" data-tutorial-wait={tutorialWait}>
       <h2 id="douyin-tool-title" className="sr-only">参考片库</h2>
       {showLibrarySkeleton && !formError ? (
         <ReferenceSkeleton/>
@@ -758,16 +756,8 @@ export function DouyinDownloader({
                 </div>
               </div>
               <div className="wb-dy-detail-actions">
-                {selectedItem.status === 'completed' && <label className="wb-dy-model-select">
-                  <span>拆解模型</span>
-                  <Select className="workbench-select" classNames={selectClassNames}
-                    aria-label="拆解模型" value={selectedModel || undefined}
-                    disabled={isAnalyzing || analyzingTrigger || !visibleModels.length}
-                    placeholder="请选择模型" onChange={setAnalysisModel}
-                    options={visibleModels.map(model => ({value: model, label: model}))}/>
-                </label>}
                 {selectedItem.status === 'completed' &&
-                  <button type="button" className="text-button" onClick={onOpenSettings}>配置拆解模型</button>}
+                  <ModelSettingsLink label="拆解模型" model={selectedModel} onClick={onOpenSettings}/>}
                 {selectedItem.status === 'completed' && selectedItem.styleSummary?.usable && <button
                   type="button"
                   className="primary"

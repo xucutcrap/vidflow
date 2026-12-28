@@ -3,7 +3,7 @@ import {Select} from 'antd';
 import {ProjectRestyle, VisualChoice} from './video-styles';
 import {ShotDirection, StyleReview} from './shot-direction';
 import {assetLabel, missingReference, newDirection, sampleIndices, storyboardScenes} from './reference-evidence.mjs';
-import {SkeletonLines, SkeletonMedia, effortOptions, selectClassNames} from './ui';
+import {ModelSettingsLink, SkeletonLines, SkeletonMedia, effortOptions, selectClassNames} from './ui';
 import {Player} from '@remotion/player';
 import {Film} from '../video/film';
 import {liveMediaProps, useTranscript} from './recording-review';
@@ -253,7 +253,7 @@ function CropEditor({url, asset, value, onChange, trim, disabled}) {
   </div>;
 }
 
-function KeyShotWorkspace({job, onAction, locked, onSelectShot, restyle}) {
+function KeyShotWorkspace({job, onAction, locked, onSelectShot, restyle, storyboardModel, openStoryboardSettings}) {
   const record = job.storyboardText;
   const sample = job.keySample;
   const recommended = typeof record?.recommended === 'number' ? record.recommended : 0;
@@ -479,6 +479,7 @@ function KeyShotWorkspace({job, onAction, locked, onSelectShot, restyle}) {
         {!makingSample && sample && mismatched && <span>所选镜头已更改，请更新试看。</span>}
       </div>
       <div className="wb-bottom-actions">
+        <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={openStoryboardSettings}/>
         {!makingSample && restyle}
         {!makingSample && <button type="button" className="secondary" disabled={locked}
           onClick={() => onAction('edit_storyboard_text')}>返回分镜编辑</button>}
@@ -574,7 +575,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
   const [localIndex, setLocalIndex] = useState(0);
   const [index, setIndex] = shotSelection || [localIndex, setLocalIndex];
   const [activeCropBeat, setActiveCropBeat] = useState(0);
-  const [model, setModel] = useState(job.storyboardModelId || job.modelId || modelProps.modelId || '');
+  const {storyboardModel, openStoryboardSettings} = modelProps;
   const [fastStoryboard, setFastStoryboard] = useState(job.fastStoryboard ?? (!live && phase === 'text_setup'));
   const [effort, setEffort] = useState(job.storyboardReasoningEffort || (fastStoryboard ? 'low' : job.reasoningEffort || 'high'));
   const [feedback, setFeedback] = useState('');
@@ -596,11 +597,6 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
   const stopAtRef = useRef(null);
   const [auditionPlaying, setAuditionPlaying] = useState(false);
   const [auditionTime, setAuditionTime] = useState(0);
-
-  const models = modelProps.modelProvider?.visibleModels || [];
-  useEffect(() => {
-    if (models.length && !models.includes(model)) setModel(models[0]);
-  }, [models, model]);
 
   // Clamp selected shot index if scene count changes
   useEffect(() => {
@@ -806,7 +802,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
     return <KeyShotWorkspace job={job} onAction={(action, details) => {
       if (action === 'approve_key_sample' && job.keySample) setIndex(job.keySample.sceneIndex);
       return onAction(action, details);
-    }} locked={locked} onSelectShot={setIndex} restyle={!readOnly &&
+    }} locked={locked} onSelectShot={setIndex} {...{storyboardModel, openStoryboardSettings}} restyle={!readOnly &&
       <ProjectRestyle {...{job, onAction, actionError}} styleOptions={modelProps.styleOptions} disabled={locked}/>}/>;
   }
 
@@ -844,6 +840,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
           {connectionError && <details className="wb-working-error"><summary>技术详情</summary>{job.error}</details>}
         </>}
         {(stopped || job.status === 'failed') && <div className="wb-working-actions">
+          <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={openStoryboardSettings}/>
           {job.status === 'failed' && <button type="button" className="primary" disabled={busy} onClick={() => onAction('retry')}>
             {planning ? '重新生成分镜' : '重试当前步骤'}
           </button>}
@@ -887,19 +884,12 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
         <aside className="wb-pane wb-pane-left" aria-label="素材与模型">
           <div className="wb-pane-header">
             <span className="wb-pane-title" id="explainer-setup-title">素材与模型</span>
-            <button type="button" className="text-button" onClick={modelProps.openSettings}>配置分镜模型</button>
+            <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={openStoryboardSettings}/>
           </div>
           <AssetLibrary job={job} assets={assets} busy={locked} setUploading={setUploading}
             addAsset={asset => setUploaded(items => [...items, asset])}/>
           {uploading && <p className="wb-status-note" role="status">正在上传和检查素材…</p>}
           <div className="wb-form-stack">
-            <label className="wb-field">
-              <span>分镜模型</span>
-              <Select className="workbench-select" classNames={selectClassNames} aria-label="分镜模型"
-                value={models.includes(model) ? model : undefined} disabled={locked || !models.length}
-                placeholder="请选择模型" options={models.map(id => ({label: id, value: id}))}
-                onChange={setModel}/>
-            </label>
             {speedChoice}
             <label className="wb-field">
               <span>推理强度</span>
@@ -939,8 +929,8 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
           {actionError && <span className="inline-error" role="alert">{actionError}</span>}
         </div>
         <div className="wb-bottom-actions">
-          <button type="button" className="primary" disabled={locked || invalidStyle || !models.includes(model) || direction.length > 500}
-            onClick={() => onAction('generate_storyboard_text', {model, reasoningEffort: effort, fastStoryboard, matchReferencePace, feedback: direction, ...styleRequest})}>
+          <button type="button" className="primary" disabled={locked || invalidStyle || !storyboardModel || direction.length > 500}
+            onClick={() => onAction('generate_storyboard_text', {reasoningEffort: effort, fastStoryboard, matchReferencePace, feedback: direction, ...styleRequest})}>
             {live ? '生成动画分镜' : '生成首版分镜'}
           </button>
         </div>
@@ -1326,14 +1316,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
           <summary>重做全部分镜</summary>
           <div className="wb-secondary-body wb-form-stack">
             {styleChoice}
-            <button type="button" className="text-button" onClick={modelProps.openSettings}>配置分镜模型</button>
-            <label className="wb-field">
-              <span>分镜模型</span>
-              <Select className="workbench-select" classNames={selectClassNames} aria-label="分镜模型"
-                value={models.includes(model) ? model : undefined} disabled={locked || !models.length}
-                placeholder="请选择模型" options={models.map(id => ({label: id, value: id}))}
-                onChange={setModel}/>
-            </label>
+            <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={openStoryboardSettings}/>
             {speedChoice}
             <label className="wb-field">
               <span>推理强度</span>
@@ -1346,8 +1329,8 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
               <textarea rows={2} maxLength={500} value={feedback} disabled={locked}
                 onChange={event => setFeedback(event.target.value)}/>
             </label>
-            <button type="button" className="secondary wb-full-btn" disabled={locked || invalidStyle || !models.includes(model) || direction.length > 500}
-              onClick={() => onAction('generate_storyboard_text', {model, reasoningEffort: effort, fastStoryboard, matchReferencePace, feedback: direction, scenes, hostEvents, ...styleRequest})}>
+            <button type="button" className="secondary wb-full-btn" disabled={locked || invalidStyle || !storyboardModel || direction.length > 500}
+              onClick={() => onAction('generate_storyboard_text', {reasoningEffort: effort, fastStoryboard, matchReferencePace, feedback: direction, scenes, hostEvents, ...styleRequest})}>
               重做全部分镜
             </button>
           </div>
@@ -1384,7 +1367,7 @@ export function ExplainerReview({job, busy, onAction, modelProps, actionError = 
       </div>
       <div className="wb-bottom-actions">
         {producing ? <>
-          <button type="button" className="secondary" onClick={modelProps.openSettings}>分镜设置</button>
+          <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={openStoryboardSettings}/>
           {job.status === 'failed' && <button type="button" className="secondary" disabled={busy}
             onClick={() => onAction('return_style')}>返回分镜编辑</button>}
         </> : <>

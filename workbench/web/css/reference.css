@@ -387,19 +387,6 @@
   gap: 8px;
 }
 
-.wb-dy-model-select {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.wb-dy-model-select .workbench-select {
-  width: 210px;
-  max-width: 50vw;
-}
-
 .wb-dy-action-link {
   display: inline-flex;
   align-items: center;

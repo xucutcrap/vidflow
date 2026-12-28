@@ -11,6 +11,7 @@ import {currentScenarioVisuals} from '../video/replica';
 import {initialStyle, StylePicker} from './styles';
 import {ProjectRestyle} from './video-styles';
 import {ShotDirection, StyleReview} from './shot-direction';
+import {ModelSettingsLink} from './ui';
 import {
   captionIndexAtFrame,
   captionToLocalFrames,
@@ -38,7 +39,8 @@ function buildTicks(totalFrames, fps) {
   return ticks;
 }
 
-export function TimelineReview({job, busy, onAction, onRewind, styleOptions, actionError, readOnly = false}) {
+export function TimelineReview({job, busy, onAction, onRewind, styleOptions, actionError, storyboardModel,
+  openStoryboardSettings, readOnly = false}) {
   const timeline = job.timeline;
   const media = `/api/jobs/${job.id}/`;
   const assetBaseUrl = `/api/jobs/${job.id}/evidence/`;
@@ -594,6 +596,7 @@ export function TimelineReview({job, busy, onAction, onRewind, styleOptions, act
           {!readOnly && <details className="wb-inspector-secondary">
             <summary>重做与修改</summary>
             <div className="wb-secondary-body">
+              <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={openStoryboardSettings}/>
               <div className="wb-secondary-buttons">
                 <button type="button" className="secondary" disabled={busy}
                   onClick={() => setSecondaryMode(secondaryMode === 'board' ? null : 'board')}>

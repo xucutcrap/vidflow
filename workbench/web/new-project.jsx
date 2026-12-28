@@ -1,6 +1,6 @@
 import React from 'react';
 import {Button, Checkbox, Input, InputNumber, Select} from 'antd';
-import {Icon} from './ui';
+import {Icon, ModelSettingsLink} from './ui';
 import {VisualChoice, videoPresets} from './video-styles';
 import {missingReference} from './reference-evidence.mjs';
 
@@ -40,16 +40,16 @@ export function NewProjectWorkspace(props) {
   const audioError = audioEntry && audio && (!audioFormats.includes(audio.name.slice(audio.name.lastIndexOf('.')).toLowerCase())
     ? '请选择 MP3、WAV、M4A、AAC 或 FLAC 音频。'
     : !audio.size || audio.size > limits?.bytes ? '音频为空或超过文件大小上限。' : '');
-  const invalidStyle = missingReference(isIdea ? visual : props.sourceVisual, styleOptions.profiles);
-  const chosenStyle = props.sourceVisual?.referenceId
-    ? styleOptions.profiles?.find(p => p.id === props.sourceVisual.referenceId)
-    : videoPresets[props.sourceVisual?.stylePresetId];
+  const invalidStyle = missingReference(visual, styleOptions.profiles);
+  const chosenStyle = visual.referenceId
+    ? styleOptions.profiles?.find(p => p.id === visual.referenceId)
+    : videoPresets[visual.stylePresetId];
   const chosenReference = invalidStyle
-    ? <VisualChoice {...styleOptions} value={props.sourceVisual} onChange={props.setSourceVisual} disabled={busy}/>
+    ? <VisualChoice {...styleOptions} value={visual} onChange={setVisual} disabled={busy}/>
     : chosenStyle && <div className="vf-line wb-muted-copy">
       <span>分镜画风 · {chosenStyle.name}</span>
       <button className="text-button" type="button" disabled={busy} onClick={() => {
-        props.setSourceVisual({});
+        setVisual({});
         clearError();
       }}>取消选择</button>
     </div>;
@@ -62,7 +62,7 @@ export function NewProjectWorkspace(props) {
       onOpenSettings();
       return;
     }
-    if (!disabled) onSubmit(isIdea ? {prompt: idea, seconds, music, ratio, ...visual, autoProduce:true} : {});
+    if (!disabled) onSubmit(isIdea ? {prompt: idea, seconds, music, ratio, autoProduce:true} : {});
   }
   function choose(file) {
     if (file) {
@@ -71,7 +71,7 @@ export function NewProjectWorkspace(props) {
       clearError();
     }
   }
-  const needsModel = isIdea && props.provider && (!props.provider.hasApiKey || !props.provider.visibleModels?.length);
+  const needsModel = isIdea && (!props.provider?.hasApiKey || !props.provider.defaultModel);
   const action = needsModel ? '先配置生成模型' : isIdea ? '生成动画' : audioEntry ? '上传并识别录音'
     : video ? '导入视频并识别口播' : article ? '准备口播稿' : '使用这份讲稿';
   const [preview, setPreview] = React.useState('');
@@ -114,7 +114,7 @@ export function NewProjectWorkspace(props) {
             <label>时长 <InputNumber disabled={busy} aria-label="动画时长" min={2} max={180} precision={0}
               value={seconds} onChange={setSeconds} suffix="秒"/></label>
             <Checkbox disabled={busy} checked={music} onChange={e => setMusic(e.target.checked)}>加入内置配乐</Checkbox>
-            <Button type="link" onClick={onOpenSettings}>模型设置</Button>
+            <ModelSettingsLink label="分镜模型" model={props.provider?.defaultModel} onClick={onOpenSettings}/>
           </div>
         </> : audioEntry ? <>
           <h2>用口播音频制作视频</h2>

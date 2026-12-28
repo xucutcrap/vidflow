@@ -16,6 +16,8 @@ __pycache__/
 /public/
 /examples/
 /tests/*
+!/tests/test_model_provider.py
 !/tests/test_vibe_motion.py
 !/tests/render-browser.test.mjs
+!/tests/tutorial-capture.test.mjs
 /docs/

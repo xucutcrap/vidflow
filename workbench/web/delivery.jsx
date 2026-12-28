@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {UsageLink, duration} from './usage';
 import {Modal} from 'antd';
-import {DeliverySkeleton, useMinSkeleton} from './ui';
+import {DeliverySkeleton, ModelSettingsLink, useMinSkeleton} from './ui';
 import {formatDurationLabel} from './timeline-math.mjs';
 import {ProjectRestyle} from './video-styles';
 import {StyleReview} from './shot-direction';
@@ -187,9 +187,10 @@ function CoverDesigner({open, onClose, job, result, service, request, onGenerate
         {generating ? '正在生成封面…' : notice}
       </p>}
       <div className="wb-cover-footer">
-        {service?.ready ? <p className="wb-muted-copy" title={service.model}>
+        {service?.ready && <p className="wb-muted-copy">
           参考图、素材和成片内容将发送给 {service.host}
-        </p> : <button type="button" className="text-button" onClick={onOpenModelSettings}>配置图像模型</button>}
+        </p>}
+        <ModelSettingsLink label="封面模型" model={service?.ready ? service.model : ''} onClick={onOpenModelSettings}/>
         <button className="primary" type="submit" disabled={!reference || !service?.ready || generating}>
           {generating ? '生成中…' : revision ? '重新生成' : '生成封面'}
         </button>

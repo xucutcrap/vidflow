@@ -15,8 +15,8 @@ from .cover_design import CoverServiceError, MAX_REQUEST_BYTES, image_connection
 from .contracts import can_resume
 from .douyin import DouyinLibrary
 from .frontend import WEB, build_web, frontend_version, static_file, watch_web
-from .jobs import Conflict, Jobs, UPLOADED_VOICE, VOICE_CATALOG
-from .model_provider import ModelProvider
+from .jobs import Conflict, Jobs, UPLOADED_VOICE
+from .model_provider import ModelProvider, VOICE_CATALOG
 from .production import Production, ROOT
 from .projects import Projects
 from . import creative_provider, recording
@@ -24,6 +24,7 @@ from .publication import COVER_FORMATS, COVER_NAME, cover_revision, current_cove
 from .recording import UploadTooLarge
 from .scenarios import ACTIVE_SCENARIOS, DEFAULT_SCENARIO
 from .styles import STYLES
+from .tutorials import Tutorials
 
 FILES = {"sample.mp4", "final.mp4", "subtitles.srt", COVER_NAME, "narration.wav", "voice-preview.wav"}
 COVER_FILES = {f"cover-{style}.jpg": style for style in COVER_FORMATS}
@@ -32,6 +33,7 @@ COVER_FILES = {f"cover-{style}.jpg": style for style in COVER_FORMATS}
 def bind_handler(jobs, static, model_provider, douyin=None):
     douyin = douyin or DouyinLibrary(jobs.root.parent / "douyin", model_provider=model_provider)
     projects = Projects(jobs)
+    tutorials = Tutorials(jobs.root.parent / "tutorials")
 
     def selected_reference(data, item):
         if not item:
@@ -110,11 +112,15 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                 asset = static_file(static, url.path)
                 if asset:
                     return self.send_file(asset)
+                if len(parts) == 4 and parts[:2] == ["api", "tutorials"]:
+                    return self.send_file(tutorials.file(parts[2], unquote(parts[3])), url.query == "download=1")
                 if parts == ["api", "usage", "rates"]:
                     models = {"cosyvoice-v3-flash", "cosyvoice-v3-plus", "qwen3-asr-flash"}
                     for module in ("script", "storyboard", "reference"):
                         provider = model_provider if module == "script" else model_provider.module(module)
-                        models.update(provider.public().get("visibleModels") or [])
+                        selected = provider.public()["defaultModel"]
+                        if selected:
+                            models.add(selected)
                     cover = image_service_info(model_provider).get("model")
                     if cover:
                         models.add(cover)
@@ -253,6 +259,13 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                         return self.send_file(cover, url.query == "download=1")
                     return self.send_file(folder / parts[3], url.query == "download=1")
             if method == "POST":
+                if (len(parts) == 4 and parts[:2] == ["api", "tutorials"] and parts[3] == "chunks"
+                        and self.headers.get("Origin") in (None, f"http://{host}")
+                        and self.headers.get_content_type() == "application/octet-stream"):
+                    self.connection.settimeout(20)
+                    length = int(self.headers.get("Content-Length", 0))
+                    offset = int(parse_qs(url.query).get("offset", ["-1"])[0])
+                    return self.json(200, tutorials.append(parts[2], offset, length, self.rfile))
                 if (parts[:2] == ["api", "projects"] and self.headers.get("Origin") in (None, f"http://{host}")
                         and self.headers.get_content_type() == "application/octet-stream"):
                     self.connection.settimeout(60)
@@ -283,6 +296,7 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     MAX_REQUEST_BYTES if cover_request
                     else 8_000_000 if parts == ["api", "jobs"] or (len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] in ("actions", "draft", "alignment"))
                     else 1_000_000 if parts[:2] == ["api", "projects"]
+                    else 1_000_000 if parts[:2] == ["api", "tutorials"]
                     else 128_000 if parts[:2] == ["api", "douyin"]
                     else 16_000
                 )
@@ -293,6 +307,10 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict):
                     raise ValueError("请求数据格式错误。")
+                if parts == ["api", "tutorials"]:
+                    return self.json(201, tutorials.create())
+                if len(parts) == 4 and parts[:2] == ["api", "tutorials"] and parts[3] == "export":
+                    return self.json(200, tutorials.export(parts[2], data))
                 if parts == ["api", "projects"]:
                     ref_id = data.get("referenceId")
                     profile = selected_reference(data, ref_id)
@@ -367,7 +385,8 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                 if parts == ["api", "model-modules", "storyboard", "concurrency"]:
                     return self.json(200, model_provider.save_storyboard_concurrency(data))
                 if len(parts) in (3, 4) and parts[:2] == ["api", "model-modules"]:
-                    provider = model_provider.module(parts[2], create=True)
+                    preview = len(parts) == 4 and parts[3] == "models" and data.get("preview")
+                    provider = model_provider.module(parts[2], create=not preview)
                     if len(parts) == 3:
                         return self.json(200, provider.save_connection(data))
                     if parts[3] == "models":
@@ -375,7 +394,7 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     if parts[3] == "visible":
                         return self.json(200, provider.save_visible_models(data))
                 if parts == ["api", "voice-provider"]:
-                    return self.json(200, model_provider.save_voice_key(data))
+                    return self.json(200, model_provider.save_voice_settings(data))
                 if parts == ["api", "model-provider", "models"]:
                     return self.json(200, model_provider.discover(data))
                 if parts == ["api", "model-provider", "visible"]:
@@ -392,6 +411,8 @@ def bind_handler(jobs, static, model_provider, douyin=None):
             if method == "DELETE":
                 if self.headers.get("Origin") not in (None, f"http://{host}"):
                     return self.json(403, {"error": "请从工作台提交操作。"})
+                if len(parts) == 3 and parts[:2] == ["api", "tutorials"]:
+                    return self.json(200, tutorials.delete(parts[2]))
                 if len(parts) == 3 and parts[:2] == ["api", "jobs"]:
                     if (projects.store.folder(parts[2]) / "state.json").is_file():
                         return self.json(200, projects.delete(parts[2]))

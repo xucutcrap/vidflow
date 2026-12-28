@@ -2,7 +2,7 @@ import React, {lazy, useEffect, useState} from 'react';
 import {Select} from 'antd';
 import {initialStyle, StylePicker} from './styles';
 import {request} from './api';
-import {SkeletonLines, selectClassNames, effortOptions, useMinSkeleton} from './ui';
+import {ModelSettingsLink, SkeletonLines, selectClassNames, effortOptions, useMinSkeleton} from './ui';
 import {PromptReview} from './script-review';
 import {VoiceReview, VoiceUploadReview} from './voice-review';
 
@@ -16,12 +16,8 @@ const RecordingReview = lazy(() => import('./recording-review').then(m => ({defa
 function StoryboardStyleReview({job, busy, onAction, modelProps, readOnly = false}) {
   const [style, setStyle] = useState(() => job.visualStyleSelection ? {...initialStyle, ...job.visualStyleSelection} : initialStyle);
   const [readingStyle, setReadingStyle] = useState(false);
-  const [model, setModel] = useState(() => job.storyboardModelId || job.modelId || modelProps.modelId || '');
+  const {storyboardModel, openStoryboardSettings} = modelProps;
   const [effort, setEffort] = useState(() => job.storyboardReasoningEffort || job.reasoningEffort || 'high');
-  const models = modelProps.modelProvider?.visibleModels || [];
-  useEffect(() => {
-    if (!readOnly && models.length && !models.includes(model)) setModel(models.includes(job.modelId) ? job.modelId : models[0]);
-  }, [models, model, job.modelId, readOnly]);
   const working = ['queued', 'running'].includes(job.status);
   const locked = busy || readingStyle || readOnly || job.status !== 'review';
 
@@ -33,26 +29,19 @@ function StoryboardStyleReview({job, busy, onAction, modelProps, readOnly = fals
       </div>
       <div className="wb-legacy-controls">
         <label className="wb-field">
-          <span>分镜模型</span>
-          <Select className="workbench-select" classNames={selectClassNames} aria-label="分镜模型"
-            value={model || undefined} disabled={locked || !models.length} placeholder="请先设置模型"
-            options={(readOnly && model && !models.includes(model) ? [...models, model] : models).map(v => ({value: v, label: v}))}
-            onChange={setModel}/>
-        </label>
-        <label className="wb-field">
           <span>推理强度</span>
           <Select className="workbench-select" classNames={selectClassNames} aria-label="分镜推理强度"
             value={effort} disabled={locked} onChange={setEffort} options={effortOptions}/>
         </label>
-        {!readOnly && <button type="button" className="text-button" onClick={modelProps.openSettings}>配置分镜模型</button>}
+        {!readOnly && <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={openStoryboardSettings}/>}
       </div>
       <StylePicker value={style} onChange={setStyle} disabled={locked} onReading={setReadingStyle}/>
       {working && <p className="wb-status-note" role="status">{job.status === 'queued' ? '已加入队列，等待制作分镜…' : '正在设计分镜与画面，请稍候…'}</p>}
     </div>
     {!readOnly && <footer className="wb-bottom-bar">
       <div className="wb-bottom-actions">
-        <button type="button" className="primary" disabled={locked || !models.includes(model)}
-          onClick={() => onAction('approve_style', {visualStyle: style, model, reasoningEffort: effort})}>
+        <button type="button" className="primary" disabled={locked || !storyboardModel}
+          onClick={() => onAction('approve_style', {visualStyle: style, reasoningEffort: effort})}>
           确认画风并制作分镜
         </button>
       </div>
@@ -61,14 +50,10 @@ function StoryboardStyleReview({job, busy, onAction, modelProps, readOnly = fals
 }
 
 function TextStoryboardReview({job, busy, onAction, modelProps}) {
-  const [model, setModel] = useState(() => job.storyboardModelId || job.modelId || modelProps.modelId || '');
+  const {storyboardModel, openStoryboardSettings} = modelProps;
   const [effort, setEffort] = useState(() => job.storyboardReasoningEffort || job.reasoningEffort || 'high');
   const [feedback, setFeedback] = useState('');
   const [scenes, setScenes] = useState(() => job.storyboardText?.scenes || []);
-  const models = modelProps.modelProvider?.visibleModels || [];
-  useEffect(() => {
-    if (models.length && !models.includes(model)) setModel(models[0]);
-  }, [models, model]);
   useEffect(() => {
     setScenes(job.storyboardText?.scenes || []);
   }, [job.id, job.version]);
@@ -80,13 +65,10 @@ function TextStoryboardReview({job, busy, onAction, modelProps}) {
         <h2 className="wb-pane-title">文本分镜复核</h2>
       </div>
       <div className="wb-legacy-controls">
-        <label className="wb-field"><span>分镜模型</span>
-          <Select className="workbench-select" classNames={selectClassNames} value={model || undefined} disabled={locked}
-            options={models.map(v => ({value: v, label: v}))} onChange={setModel}/></label>
         <label className="wb-field"><span>推理强度</span>
           <Select className="workbench-select" classNames={selectClassNames} value={effort} disabled={locked}
             options={effortOptions} onChange={setEffort}/></label>
-        <button type="button" className="text-button" onClick={modelProps.openSettings}>配置分镜模型</button>
+        <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={openStoryboardSettings}/>
       </div>
       {scenes.length > 0 && <div className="wb-legacy-scene-list">
         {scenes.map((scene, idx) => <div key={idx} className="wb-beat-card">
@@ -105,8 +87,8 @@ function TextStoryboardReview({job, busy, onAction, modelProps}) {
     <footer className="wb-bottom-bar">
       <div className="wb-bottom-meta"><span>确认文本分镜后继续制作画面。</span></div>
       <div className="wb-bottom-actions">
-        <button type="button" className="secondary" disabled={locked || !models.includes(model)}
-          onClick={() => onAction('generate_storyboard_text', {model, reasoningEffort: effort, feedback})}>
+        <button type="button" className="secondary" disabled={locked || !storyboardModel}
+          onClick={() => onAction('generate_storyboard_text', {reasoningEffort: effort, feedback})}>
           重新生成分镜
         </button>
         {job.storyboardPhase === 'text_review' && <button type="button" className="primary" disabled={locked}
@@ -133,7 +115,7 @@ export function Review({job, busy, onAction, onUploadVoice, onRewind, modelProps
         {...{job, busy, onAction, onUploadVoice}}/>;
     }
     return <VoiceReview key={job.id} job={job} busy={busy} onAction={onAction}
-      openSettings={modelProps.openVoiceSettings}/>;
+      model={modelProps.voiceModel} openSettings={modelProps.openVoiceSettings}/>;
   }
   if (job.scenario && job.stage === 'storyboard') {
     return <ExplainerReview
@@ -149,7 +131,9 @@ export function Review({job, busy, onAction, onUploadVoice, onRewind, modelProps
   }
   if (job.stage === 'preview' || (job.stage === 'final' && job.status !== 'completed')) {
     return <TimelineReview key={job.id} job={job} busy={busy || job.status !== 'review'}
-      {...{onAction, onRewind, actionError}} styleOptions={modelProps.styleOptions} readOnly={job.status !== 'review'}/>;
+      {...{onAction, onRewind, actionError}} styleOptions={modelProps.styleOptions}
+      storyboardModel={modelProps.storyboardModel} openStoryboardSettings={modelProps.openStoryboardSettings}
+      readOnly={job.status !== 'review'}/>;
   }
   return null;
 }

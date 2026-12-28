@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Select} from 'antd';
 import {request} from './api';
-import {SkeletonField, selectClassNames, useMinSkeleton} from './ui';
+import {ModelSettingsLink, SkeletonField, selectClassNames, useMinSkeleton} from './ui';
 import {TranscriptCorrection} from './transcript-correction';
 
 export function VoiceUploadReview({job, busy, onAction, onUploadVoice}) {
@@ -194,13 +194,12 @@ export function VoiceUploadReview({job, busy, onAction, onUploadVoice}) {
   </section>;
 }
 
-export function VoiceReview({job, busy, onAction, openSettings}) {
+export function VoiceReview({job, busy, onAction, model, openSettings}) {
   const [catalog, setCatalog] = useState(null);
   const [catalogError, setCatalogError] = useState('');
   const showCatalogSkeleton = useMinSkeleton(!catalog && !catalogError);
   const config = job.voiceConfig || job.voiceSelection || job.voicePreview;
-  const [model, setModel] = useState(config?.model || 'cosyvoice-v3-flash');
-  const [voice, setVoice] = useState(config?.voice || 'longanzhi_v3');
+  const [preferredVoice, setVoice] = useState(config?.voice || 'longanzhi_v3');
   const [seconds, setSeconds] = useState(config?.seconds || 10);
 
   useEffect(() => {
@@ -211,8 +210,8 @@ export function VoiceReview({job, busy, onAction, openSettings}) {
     return () => controller.abort();
   }, []);
 
-  const voiceModels = useMemo(() => (catalog?.models || []).map(item => ({value: item.id, label: item.label})), [catalog]);
   const availableVoices = useMemo(() => (catalog?.voices || []).filter(item => item.model === model), [catalog, model]);
+  const voice = availableVoices.find(item => item.id === preferredVoice)?.id || availableVoices[0]?.id;
   const voiceLabelOf = useCallback((m, v) => {
     const hit = (catalog?.voices || []).find(item => item.model === m && item.id === v);
     return hit ? hit.label : v;
@@ -236,21 +235,9 @@ export function VoiceReview({job, busy, onAction, openSettings}) {
       <aside className="wb-pane wb-pane-left">
         <div className="wb-pane-header">
           <span className="wb-pane-title" id="voice-title">配音设置</span>
-          <button type="button" className="text-button" onClick={openSettings}>设置百炼 API Key</button>
+          <ModelSettingsLink label="配音模型" model={model} onClick={openSettings}/>
         </div>
         {!catalogError && (showCatalogSkeleton || !catalog) ? <SkeletonField rows={3} label="正在读取声音目录…"/> : <div className="wb-form-stack">
-          <label className="wb-field">
-            <span>配音模型</span>
-            <Select className="workbench-select" classNames={selectClassNames} aria-label="配音模型"
-              value={model} disabled={controlsDisabled} options={voiceModels}
-              onChange={value => {
-                setModel(value);
-                if (!(catalog?.voices || []).some(item => item.model === value && item.id === voice)) {
-                  const first = (catalog?.voices || []).find(item => item.model === value);
-                  setVoice(first?.id || 'longanzhi_v3');
-                }
-              }}/>
-          </label>
           <label className="wb-field">
             <span>声音角色</span>
             <Select className="workbench-select" classNames={selectClassNames} aria-label="声音角色"
@@ -332,7 +319,7 @@ export function VoiceReview({job, busy, onAction, openSettings}) {
       <div className="wb-bottom-actions">
         <button type="button" className={previewMatched ? 'secondary' : 'primary'}
           disabled={controlsDisabled || !availableVoices.some(item => item.id === voice)}
-          onClick={() => onAction('preview_voice', {model, voice, seconds})}>
+          onClick={() => onAction('preview_voice', {voice, seconds})}>
           {previewMatched ? '重新试听' : '生成试听'}
         </button>
         <button type="button" className={previewMatched && !fullMatched ? 'primary' : 'secondary'}

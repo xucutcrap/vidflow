@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from workbench import direction
 from workbench.jobs import Jobs
+from workbench.model_provider import ModelProvider
 from workbench.production import DRAWING_IDLE_SECONDS, ModelTimeout, Production
 from workbench.projects import Projects
 from workbench.reference_analyzer import MOTION_FIELDS, _normalize_blueprint, merge_blueprint_edits
@@ -265,7 +266,7 @@ class FastStoryboardTests(unittest.TestCase):
         from workbench.media import build_timeline
         from threading import Barrier
 
-        calls, audits = [], []
+        calls, models, audits = [], [], []
         barrier = Barrier(2)
 
         class Producer(Production):
@@ -276,9 +277,10 @@ class FastStoryboardTests(unittest.TestCase):
                 audits.append(len(timeline["scenes"]))
                 return {"framesChecked": 60}
 
-        def draw(mode, payload, *args, **kwargs):
+        def draw(mode, payload, model, **kwargs):
             group = json.loads(payload["prompt"].splitlines()[-1])
             calls.append(group["title"])
+            models.append(model["id"])
             if len(calls) <= 2:
                 barrier.wait(timeout=4)
                 if group["title"] == "表盘":
@@ -286,15 +288,13 @@ class FastStoryboardTests(unittest.TestCase):
             return {"visuals": [{"layers": [{"parts": [["box", 30, 60, 80, 45, 10, "#8090AA"]],
                                               "keys": [[0, 0, 0], [1, 80, 0]]}]}]}
 
-        class Provider:
-            def storyboard_concurrency(self):
-                return 2
-
-            def runtime_config(self, *args):
-                return {"id": "offline", "effort": "low"}
-
         with tempfile.TemporaryDirectory() as tmp, patch.object(Jobs, "submit"):
-            jobs = Jobs(Path(tmp)/"jobs", Producer(), Provider())
+            provider = ModelProvider(tmp)
+            provider.save_connection({"baseUrl": "https://example.com/v1", "apiKey": "offline-test",
+                                      "models": ["first", "second"], "defaultModel": "first"})
+            provider.save_storyboard_concurrency({"shotConcurrency": 2})
+            storyboard = provider.module("storyboard", create=True)
+            jobs = Jobs(Path(tmp)/"jobs", Producer(), provider)
             self.addCleanup(jobs.ledger.close)
             self.addCleanup(jobs.executor.shutdown)
             key = "e"*32
@@ -308,10 +308,12 @@ class FastStoryboardTests(unittest.TestCase):
             scenes = pace.expand({"cast": "钟表", "shots": [[0, "计时", "开始", "落下", "推近"],
                 [1, "表盘", "归零", "复位", "固定"]]}, [(0, 0, "准备"), (2, 6, "复位")])["scenes"]
             jobs.save(dict(id=key, stage="storyboard", version=1, status="review", scenario=REFERENCE_REPLICA.public(),
-                           storyboardPhase="text_review", storyboardModelId="offline", fastStoryboard=True,
+                           storyboardPhase="text_review", storyboardModelId="historical", fastStoryboard=True,
                            referenceProfile={"analysisVersion": 3}))
             with patch("workbench.production.node_task", side_effect=draw):
                 jobs.action(key, dict(version=1, action="approve_storyboard_text", scenes=scenes, produceAll=True))
+                self.assertEqual(jobs.read(key)["storyboardModelId"], "first")
+                storyboard.save_connection({"baseUrl": "https://example.com/v1", "defaultModel": "second"})
                 jobs.run(key)
                 state = jobs.read(key)
                 self.assertEqual((state["status"], state["savedShots"]["count"]), ("failed", 1))
@@ -319,6 +321,7 @@ class FastStoryboardTests(unittest.TestCase):
                 jobs.action(key, dict(version=state["version"], action="retry"))
                 jobs.run(key)
             self.assertCountEqual(calls, ["计时", "表盘", "表盘"])
+            self.assertEqual(models, ["first", "first", "second"])
             self.assertEqual(audits, [2])
             self.assertEqual(jobs.read(key)["stage"], "preview")
             full = jobs._read_optional(key, "timeline.json")

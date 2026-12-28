@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {Modal} from 'antd';
-import {Icon} from './ui';
+import {Icon, ModelSettingsLink} from './ui';
 import {referenceSelection} from './reference-evidence.mjs';
 
 export const rewriteKey = id => 'video-factory.rewrite.' + id;
@@ -95,7 +95,7 @@ export function NarrationRewrite({analysis, request, modelId, onOpenSettings, on
   function generate(index) {
     if (busy || pending.has(id)) return;
     setError('');
-    const result = request(`/api/douyin/downloads/${id}/analysis/rewrite`, {transcriptId, mode, keep, modelId, index})
+    const result = request(`/api/douyin/downloads/${id}/analysis/rewrite`, {transcriptId, mode, keep, index})
       .then(res => {
         const next = {...draft, texts: texts ? [...texts] : []};
         for (const row of res.segments) {
@@ -141,8 +141,7 @@ export function NarrationRewrite({analysis, request, modelId, onOpenSettings, on
         disabled={busy || disabled} onClick={() => generate()}>
         {task && task.index == null ? '改写中…' : texts ? '重新改写' : '改写口播'}
       </button>
-    : <button type="button" className="secondary wb-btn-sm"
-        onClick={() => { setOpen(false); onOpenSettings(); }}>配置改写模型</button>;
+    : null;
 
   function timecode(clip) {
     return <button type="button" className="text-button wb-mono wb-rewrite-time" title="从这里播放原片"
@@ -185,6 +184,7 @@ export function NarrationRewrite({analysis, request, modelId, onOpenSettings, on
           placeholder="可选，多个词用逗号分隔" value={keep}
           onChange={e => update({...draft, keep: e.target.value})}/></label>
         {texts && generateButton}
+        <ModelSettingsLink label="改写模型" model={modelId} onClick={onOpenSettings}/>
       </div>
       {!texts && <p className="wb-rewrite-note">{mode === 'light'
         ? '微调措辞和语序，尽量贴近原句的节奏。'

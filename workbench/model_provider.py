@@ -13,8 +13,10 @@ from .tls import tls_context
 
 
 DEFAULT_BASE_URL = ""
-DEFAULT_MODEL = ""
 DEFAULT_EFFORT = "high"
+DEFAULT_VOICE_MODEL = "cosyvoice-v3-flash"
+VOICE_CATALOG = json.loads(Path(__file__).with_name("voice-catalog.json").read_text(encoding="utf-8"))
+VOICE_MODELS = list(dict.fromkeys(voice["model"] for voice in VOICE_CATALOG["voices"]))
 DEFAULT_SHOT_CONCURRENCY = 6
 MAX_SHOT_CONCURRENCY = 12
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,199}$")
@@ -31,33 +33,38 @@ class ModelProvider:
         self.dashscope_key_path = self.root / "dashscope.key"
         self.image_config_path = self.root / "image-provider.json"
         self.lock = RLock()
+        self.modules = {}
         if not self.config_path.exists():
             self._save({"baseUrl": DEFAULT_BASE_URL, "api": "openai-responses", "models": [],
-                        "visibleModels": [], "defaultModel": DEFAULT_MODEL})
+                        "defaultModel": ""})
 
     def _read(self):
         try:
             return json.loads(self.config_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return {"baseUrl": DEFAULT_BASE_URL, "api": "openai-responses", "models": [],
-                    "visibleModels": [], "defaultModel": DEFAULT_MODEL}
+                    "defaultModel": ""}
 
     def module(self, name, create=False):
         if name == "script":
             return self
         if name not in ("storyboard", "reference"):
             raise ValueError("未知模型模块。")
-        directory = self.root / "model-modules" / name
-        if not (directory / "model-provider.json").exists():
-            if not create:
-                return self
-            directory.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(self.config_path, directory / "model-provider.json")
-            os.chmod(directory / "model-provider.json", 0o600)
-            if self.key_path.exists():
-                shutil.copyfile(self.key_path, directory / "model-provider.key")
-                os.chmod(directory / "model-provider.key", 0o600)
-        return ModelProvider(directory)
+        with self.lock:
+            if name in self.modules:
+                return self.modules[name]
+            directory = self.root / "model-modules" / name
+            if not (directory / "model-provider.json").exists():
+                if not create:
+                    return self
+                directory.mkdir(parents=True, exist_ok=True)
+                if self.key_path.exists():
+                    shutil.copyfile(self.key_path, directory / "model-provider.key")
+                    os.chmod(directory / "model-provider.key", 0o600)
+                shutil.copyfile(self.config_path, directory / "model-provider.json")
+                os.chmod(directory / "model-provider.json", 0o600)
+            self.modules[name] = ModelProvider(directory)
+            return self.modules[name]
 
     def _save(self, config):
         temporary = self.config_path.with_suffix(".tmp")
@@ -78,17 +85,27 @@ class ModelProvider:
         path = parsed.path.rstrip("/")
         return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
 
+    @staticmethod
+    def _default_model(config):
+        model = config.get("defaultModel")
+        legacy = config.get("visibleModels") or []
+        if isinstance(model, str) and model and (model in config.get("models", []) or model in legacy):
+            return model
+        # Older settings stored a list, and the first entry was the UI fallback.
+        return next((item for item in legacy if isinstance(item, str) and MODEL_ID.fullmatch(item)), "")
+
     def public(self):
         with self.lock:
             config = self._read()
+            model = self._default_model(config)
             return {"baseUrl": config["baseUrl"], "api": config.get("api", "openai-responses"),
                     "hasApiKey": self.key_path.is_file(), "models": config.get("models", []),
-                    "visibleModels": config.get("visibleModels", []),
-                    "defaultModel": config.get("defaultModel", DEFAULT_MODEL)}
+                    "visibleModels": [model] if model else [], "defaultModel": model}
 
     def voice_public(self):
         with self.lock:
-            return {"hasApiKey": self.dashscope_key_path.is_file()}
+            return {"hasApiKey": self.dashscope_key_path.is_file(),
+                    "model": self._read().get("voiceModel", DEFAULT_VOICE_MODEL), "models": VOICE_MODELS}
 
     def read_image_connection(self):
         with self.lock:
@@ -133,17 +150,25 @@ class ModelProvider:
             self._save(config)
         return {"shotConcurrency": value}
 
-    def save_voice_key(self, data):
-        key = data.get("apiKey")
-        if not isinstance(key, str) or not key.strip() or len(key) > 4096 or "\n" in key or "\r" in key:
+    def save_voice_settings(self, data):
+        key = data.get("apiKey", "")
+        model = data.get("model")
+        if not isinstance(key, str) or len(key) > 4096 or "\n" in key or "\r" in key or ("apiKey" in data and not key.strip()):
             raise ValueError("请输入有效的百炼 API Key。")
+        if "model" in data and model not in VOICE_MODELS:
+            raise ValueError("请选择可用的配音模型。")
         with self.lock:
-            temporary = self.dashscope_key_path.with_suffix(".key.tmp")
-            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                stream.write(key.strip() + "\n")
-            os.chmod(temporary, 0o600)
-            temporary.replace(self.dashscope_key_path)
+            if key:
+                temporary = self.dashscope_key_path.with_suffix(".key.tmp")
+                fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    stream.write(key.strip() + "\n")
+                os.chmod(temporary, 0o600)
+                temporary.replace(self.dashscope_key_path)
+            if model:
+                config = self._read()
+                config["voiceModel"] = model
+                self._save(config)
             return self.voice_public()
 
     def save_connection(self, data):
@@ -157,12 +182,23 @@ class ModelProvider:
         with self.lock:
             config = self._read()
             endpoint_changed = base_url != config.get("baseUrl")
-            if endpoint_changed:
-                config.update(models=[], visibleModels=[], defaultModel=DEFAULT_MODEL)
-                if not key.strip() and not data.get("clearApiKey"):
-                    self.key_path.unlink(missing_ok=True)
-            config.update(baseUrl=base_url, api=api)
-            if data.get("clearApiKey"):
+            models = [] if endpoint_changed else config.get("models", [])
+            current = "" if endpoint_changed else self._default_model(config)
+            if isinstance(data.get("models"), list):
+                models = list(dict.fromkeys(m for m in data["models"]
+                                            if isinstance(m, str) and MODEL_ID.fullmatch(m)))
+            if "defaultModel" in data:
+                selected = data["defaultModel"]
+                if not isinstance(selected, str) or (selected and selected not in models and
+                                                      (selected != current or "models" in data)):
+                    raise ValueError("模型列表已更新，请重新获取后再保存。")
+            elif "visibleModels" in data:
+                selected = self._legacy_selection(data, models, current)
+            else:
+                selected = current if current in models or ("models" not in data and not endpoint_changed) else ""
+            config.update(baseUrl=base_url, api=api, models=models, defaultModel=selected)
+            config.pop("visibleModels", None)
+            if data.get("clearApiKey") or (endpoint_changed and not key.strip()):
                 self.key_path.unlink(missing_ok=True)
             elif key.strip():
                 self.key_path.parent.mkdir(parents=True, exist_ok=True)
@@ -170,27 +206,8 @@ class ModelProvider:
                 with os.fdopen(fd, "w", encoding="utf-8") as stream:
                     stream.write(key.strip() + "\n")
                 os.chmod(self.key_path, 0o600)
-            if isinstance(data.get("models"), list):
-                valid_models = [
-                    m for m in data["models"]
-                    if isinstance(m, str) and MODEL_ID.fullmatch(m)
-                ]
-                config["models"] = list(dict.fromkeys(valid_models))
-            if isinstance(data.get("visibleModels"), list):
-                allowed = set(config.get("models", []))
-                selected = [
-                    m for m in data["visibleModels"]
-                    if isinstance(m, str) and (not allowed or m in allowed)
-                ]
-                config["visibleModels"] = list(dict.fromkeys(selected))
-                requested_default = data.get("defaultModel")
-                if requested_default in config["visibleModels"]:
-                    config["defaultModel"] = requested_default
-                elif config.get("defaultModel") not in config["visibleModels"]:
-                    config["defaultModel"] = (
-                        DEFAULT_MODEL if DEFAULT_MODEL in config["visibleModels"]
-                        else (config["visibleModels"][0] if config["visibleModels"] else "")
-                    )
+            if selected and selected not in models:
+                config["models"] = [*models, selected]
             self._save(config)
             return self.public()
 
@@ -247,17 +264,7 @@ class ModelProvider:
                     key = self.key_path.read_text(encoding="utf-8").strip()
                 else:
                     raise ValueError("请先填写 API 密钥。")
-                model_ids = self._fetch_remote_models(base_url, key)
-                prior_visible = data.get("visibleModels")
-                if isinstance(prior_visible, list) and base_url == config.get("baseUrl") and config.get("models"):
-                    old_visible = set(prior_visible)
-                    visible = [model for model in model_ids if model in old_visible]
-                elif base_url == config.get("baseUrl") and config.get("models"):
-                    old_visible = set(config.get("visibleModels", []))
-                    visible = [model for model in model_ids if model in old_visible]
-                else:
-                    visible = model_ids.copy()
-                return {"models": model_ids, "visibleModels": visible}
+                return {"models": self._fetch_remote_models(base_url, key)}
 
             base_url = config.get("baseUrl", "")
             if not base_url:
@@ -266,44 +273,36 @@ class ModelProvider:
                 raise ValueError("请先填写并保存 API 密钥。")
             key = self.key_path.read_text(encoding="utf-8").strip()
             model_ids = self._fetch_remote_models(self.normalize_base_url(base_url), key)
-            old_visible = set(config.get("visibleModels", []))
-            visible = [model for model in model_ids if model in old_visible]
-            if not config.get("models"):
-                visible = model_ids.copy()
-            default = config.get("defaultModel", DEFAULT_MODEL)
-            if default not in visible:
-                default = DEFAULT_MODEL if DEFAULT_MODEL in visible else (visible[0] if visible else "")
-            config.update(models=model_ids, visibleModels=visible, defaultModel=default)
+            model = self._default_model(config)
+            config.update(models=model_ids, defaultModel=model if model in model_ids else "")
+            config.pop("visibleModels", None)
             self._save(config)
             return self.public()
 
-    def save_visible_models(self, data):
+    @staticmethod
+    def _legacy_selection(data, models, current):
         selected = data.get("visibleModels")
-        if not isinstance(selected, list) or any(not isinstance(model, str) for model in selected):
-            raise ValueError("请选择要显示的模型。")
+        if not isinstance(selected, list) or any(not isinstance(model, str) or model not in models for model in selected):
+            raise ValueError("模型列表已更新，请重新获取后再保存。")
+        return current if current in selected else next(iter(selected), "")
+
+    def save_visible_models(self, data):
         with self.lock:
             config = self._read()
-            allowed = set(config.get("models", []))
-            if any(model not in allowed for model in selected):
-                raise ValueError("模型列表已更新，请重新获取后再保存。")
-            config["visibleModels"] = list(dict.fromkeys(selected))
-            requested_default = data.get("defaultModel")
-            if requested_default in config["visibleModels"]:
-                config["defaultModel"] = requested_default
-            elif config["visibleModels"]:
-                config["defaultModel"] = (DEFAULT_MODEL if DEFAULT_MODEL in config["visibleModels"]
-                                           else config["visibleModels"][0])
-            else:
-                config["defaultModel"] = ""
+            selected = self._legacy_selection(data, config.get("models", []), self._default_model(config))
+            requested = data.get("defaultModel")
+            config["defaultModel"] = requested if requested in data["visibleModels"] else selected
+            config.pop("visibleModels", None)
             self._save(config)
             return self.public()
 
     def resolve_choice(self, model_id, effort):
         with self.lock:
             config = self._read()
-            model_id = model_id or config.get("defaultModel")
-            if not isinstance(model_id, str) or model_id not in config.get("visibleModels", []):
-                raise ValueError("请先在模型设置中勾选一个可用模型。")
+            model = self._default_model(config)
+            model_id = model_id or model
+            if not isinstance(model_id, str) or not model_id or (model_id != model and model_id not in config.get("models", [])):
+                raise ValueError("请先在模型与服务设置中选择模型。")
             if effort not in EFFORTS:
                 raise ValueError("请选择有效的推理强度。")
             if not self.key_path.is_file():

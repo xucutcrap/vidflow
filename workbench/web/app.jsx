@@ -152,15 +152,13 @@ function App() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState('');
   const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
-  const [tutorialCapturing, setTutorialCapturing] = useState(false);
+  const [tutorialRequest, setTutorialRequest] = useState('');
   const [douyinActiveCount, setDouyinActiveCount] = useState(0);
   const [referenceProfiles, setReferenceProfiles] = useState([]);
   const [visual, setVisual] = useState({});
-  const [sourceVisual, setSourceVisual] = useState({});
 
   const [moduleProviders, setModuleProviders] = useState({});
   const modelProvider = moduleProviders.script;
-  const [modelId, setModelId] = useState('');
   const [reasoningEffort, setReasoningEffort] = useState('high');
 
   useEffect(() => {
@@ -206,7 +204,6 @@ function App() {
 
   useEffect(() => {
     if (activeJob?.modelId) {
-      setModelId(activeJob.modelId);
       setReasoningEffort(activeJob.reasoningEffort || 'high');
     }
   }, [activeJob?.id]);
@@ -237,33 +234,19 @@ function App() {
   const providerVersion = useRef(0);
   const loadModuleProviders = useCallback(async () => {
     const generation = ++providerVersion.current;
-    const entries = await Promise.all(['script', 'storyboard', 'reference', 'cover'].map(async module => {
-      const config = await request(module === 'cover' ? '/api/cover-provider' : `/api/model-modules/${module}`);
+    const entries = await Promise.all(['script', 'storyboard', 'reference', 'cover', 'voice'].map(async module => {
+      const config = await request(['cover', 'voice'].includes(module) ? `/api/${module}-provider` : `/api/model-modules/${module}`);
       return [module, config];
     }));
     if (generation !== providerVersion.current) return;
     const providers = Object.fromEntries(entries);
     setModuleProviders(providers);
-    if (providers.script.hasApiKey && !providers.script.models?.length) {
-      const script = await request('/api/model-provider/models', {}).catch(() => null);
-      if (!script || generation !== providerVersion.current) return;
-      const [storyboard, reference] = await Promise.all(['storyboard', 'reference'].map(name =>
-        request(`/api/model-modules/${name}`)));
-      if (generation === providerVersion.current) setModuleProviders({...providers, script, storyboard, reference});
-    }
   }, []);
 
   useEffect(() => {
     loadModuleProviders().catch(err => setError(err.message));
     return () => { providerVersion.current++; };
   }, [loadModuleProviders]);
-
-  useEffect(() => {
-    const visible = modelProvider?.visibleModels || [];
-    if (visible.includes(modelId)) return;
-    setModelId(modelProvider?.defaultModel && visible.includes(modelProvider.defaultModel)
-      ? modelProvider.defaultModel : visible[0] || '');
-  }, [modelProvider]);
 
   useEffect(() => {
     const onPopState = event => {
@@ -364,15 +347,15 @@ function App() {
   const styleOptions = {profiles:referenceProfiles, profilesLoading, profileError, retryProfiles:loadReferenceProfiles};
   async function createProject(input = {}) {
     if (busy) return;
-    if (!input.jobId && missingReference(input.prompt ? input : sourceVisual, referenceProfiles)) {
+    if (!input.jobId && missingReference(visual, referenceProfiles)) {
       setError('已选参考片暂不可用，请重试加载或重新选择风格。');
       return;
     }
-    setBusy(true); setError('');
+    setBusy(true); setTutorialRequest('create'); setError('');
     let next;
     try {
       if (input.prompt || input.jobId) {
-        next = await request('/api/projects', input);
+        next = await request('/api/projects', input.jobId ? input : {...input, ...visual});
       } else {
         const recording = entry === 'video';
         const voice = entry === 'audio';
@@ -381,7 +364,7 @@ function App() {
         next = await request('/api/jobs', {
           sourceType: recording ? 'recording' : voice ? 'audio' : text ? 'text' : 'url', productionMode: mode,
           useScript: entry === 'script', deferStyle: true, autoRecognize: true,
-          ...sourceVisual,
+          ...visual,
           scriptBrief: entry === 'article' ? scriptBrief : '',
           ...(recording || voice ? {} : text ? {text: entry === 'script' ? scriptText : sourceText} : {url}),
         });
@@ -393,13 +376,12 @@ function App() {
       }
       selectJob(next.id);
       setJob(next);
+      if (!input.jobId) setVisual({});
       if (input.prompt) {
-        setVisual({});
         setSeconds(30); setMusic(false); setRatio('9:16');
         setIdea(''); sessionStorage.removeItem('vidflow.idea');
       }
       if (!input.jobId && !input.prompt) {
-        setSourceVisual({});
         if (entry === 'script') setScriptText('');
         if (entry === 'article') {setScriptBrief(''); setUrl(''); setSourceText('');}
         if (entry === 'video') setMovie(null);
@@ -409,7 +391,7 @@ function App() {
       if (next) { selectJob(next.id); setJob(next); }
       setError(err.message);
     } finally {
-      setBusy(false);
+      setBusy(false); setTutorialRequest('');
     }
   }
 
@@ -461,7 +443,7 @@ function App() {
 
   async function onUploadVoice(file) {
     if (!activeJob) return false;
-    setBusy(true); setError('');
+    setBusy(true); setTutorialRequest(`upload:${activeJob.id}`); setError('');
     try {
       const next = await uploadFile(`/api/jobs/${activeJob.id}/voice-upload?version=${activeJob.version}`, file);
       setJob(previous => previous?.id === next.id && previous.version <= next.version ? next : previous);
@@ -470,7 +452,7 @@ function App() {
       setError(requestError.message);
       return false;
     } finally {
-      setBusy(false);
+      setBusy(false); setTutorialRequest('');
     }
   }
 
@@ -514,8 +496,7 @@ function App() {
   }
 
   function useLibraryStyle(choice) {
-    if (entry === 'idea') setVisual(choice);
-    else setSourceVisual(choice);
+    setVisual(choice);
     newVideo();
   }
 
@@ -528,6 +509,11 @@ function App() {
 
   const showWorkspaceSkeleton = useMinSkeleton(activeView === 'project' && !creating && !activeJob);
   const selectedJob = creating ? null : (activeJob || jobs.find(item => item.id === jobId));
+  const pendingProject = ['queued', 'running'].includes(activeJob?.status)
+    ? [jobId, activeJob.stage, activeJob.storyboardPhase, activeJob.run?.target].join(':') : '';
+  const pendingRequest = tutorialRequest === (creating ? 'create' : `upload:${jobId}`) ? tutorialRequest : '';
+  const tutorialWait = activeView === 'project' && !bill && !viewingStep && !logOpen && !offline && !error
+    ? pendingRequest || pendingProject : '';
   const composition = selectedJob?.productionMode === 'composition';
   const canScore = activeJob && !composition && (activeJob.status === 'completed' ||
     (activeJob.stage === 'preview' && activeJob.status === 'review'));
@@ -535,12 +521,13 @@ function App() {
   const compactSidebar = sidebarCollapsed && !mobileNavOpen;
   const modelProps = {
     styleOptions,
-    modelProvider: selectedJob?.stage === 'storyboard' ? (moduleProviders.storyboard || modelProvider) : modelProvider,
-    modelId,
-    setModelId,
+    scriptModel: modelProvider?.hasApiKey ? modelProvider.defaultModel : '',
+    storyboardModel: moduleProviders.storyboard?.hasApiKey ? moduleProviders.storyboard.defaultModel : '',
+    voiceModel: moduleProviders.voice?.model,
     reasoningEffort,
     setReasoningEffort,
-    openSettings: () => setModelSettingsOpen(selectedJob?.stage === 'storyboard' ? 'storyboard' : 'script'),
+    openSettings: () => setModelSettingsOpen('script'),
+    openStoryboardSettings: () => setModelSettingsOpen('storyboard'),
     openVoiceSettings: () => setModelSettingsOpen('voice'),
   };
   const selectCurrentShot = useCallback(index => {
@@ -617,7 +604,8 @@ function App() {
       </nav>
 
       <div className="wb-sidebar-footer">
-        <TutorialRecorder job={activeJob} view={bill ? 'usage' : activeView} settingsOpen={!!modelSettingsOpen} onCaptureChange={setTutorialCapturing}/>
+        <TutorialRecorder job={selectedJob} view={bill ? 'usage' : activeView} step={viewingStep}
+          waitKey={tutorialWait} settingsOpen={!!modelSettingsOpen}/>
         <button
           type="button"
           className="wb-nav-item"
@@ -626,7 +614,7 @@ function App() {
             setMobileNavOpen(false);
             setModelSettingsOpen(
               activeView === 'reference' ? 'reference'
-                : selectedJob?.stage === 'storyboard' ? 'storyboard'
+                : ['storyboard', 'preview', 'composition'].includes(selectedJob?.stage) || (creating && entry === 'idea') ? 'storyboard'
                   : selectedJob?.stage === 'voice' ? 'voice' : 'script'
             );
           }}>
@@ -713,7 +701,7 @@ function App() {
         <WorkspaceBoundary key={activeView + (jobId || '')}>
           <Suspense fallback={<WorkspaceSkeleton label="正在加载制作工具…"/>}>
             {activeView === 'project' && creating && <NewProjectWorkspace
-              {...{scriptBrief,setScriptBrief,visual,setVisual,sourceVisual,setSourceVisual,styleOptions}} provider={moduleProviders.storyboard}
+              {...{scriptBrief,setScriptBrief,visual,setVisual,styleOptions}} provider={moduleProviders.storyboard}
               sourceType={sourceType} setSourceType={setSourceType}
               entry={entry} setEntry={setEntry} idea={idea} setIdea={value => {
                 setIdea(value); sessionStorage.setItem('vidflow.idea', value);
@@ -732,7 +720,7 @@ function App() {
               key={`${activeJob.id}:${viewingStep}`}
               job={activeJob} step={viewingStep} busy={busy}
               openSettings={modelProps.openSettings}
-              modelProps={{...modelProps, openSettings: () => setModelSettingsOpen('storyboard')}}
+              modelProps={modelProps}
               actionError={error} shotSelection={shotSelection}
               onAction={onAction}
               onRewind={setRewindTarget}
@@ -751,7 +739,8 @@ function App() {
             {activeView === 'project' && !showWorkspaceSkeleton && composition && activeJob &&
               <CompositionEditor key={activeJob.id} job={activeJob} onChange={next => setJob(previous =>
                 previous?.id === next.id && previous.version <= next.version ? next : previous)}
-                onSettings={setModelSettingsOpen} styleOptions={styleOptions}/>}
+                onSettings={setModelSettingsOpen} styleOptions={styleOptions}
+                storyboardModel={modelProps.storyboardModel} voiceModel={modelProps.voiceModel}/>}
             {activeView === 'project' && !showWorkspaceSkeleton && !viewingStep && !composition && activeJob && !(activeJob.stage === 'final' && activeJob.status === 'completed') && <Review
               job={activeJob} busy={busy} onAction={onAction} onUploadVoice={onUploadVoice} onRewind={setRewindTarget}
               modelProps={modelProps} actionError={error} clearActionError={() => setError('')}
@@ -760,7 +749,7 @@ function App() {
             />}
 
             {activeView === 'usage' && <UsagePage paused={!!bill}/>}
-            {activeView === 'styles' && <VideoStyleLibrary selectedId={(entry === 'idea' ? visual : sourceVisual).stylePresetId}
+            {activeView === 'styles' && <VideoStyleLibrary selectedId={visual.stylePresetId}
               busy={busy} onUse={id => useLibraryStyle({stylePresetId:id})}/>}
             {activeView === 'history' && <HistoryView
               jobs={jobs} listState={listState} hasInput={!!(idea.trim() || movie || audio || scriptText.trim() || sourceText.trim() || url.trim() || visual.referenceId || visual.stylePresetId)}
@@ -774,7 +763,7 @@ function App() {
 
             {activeView === 'reference' && <DouyinDownloader
               request={request}
-              modelProvider={moduleProviders.reference || modelProvider}
+              modelProvider={moduleProviders.reference}
               onOpenSettings={() => setModelSettingsOpen('reference')}
               onActiveCountChange={setDouyinActiveCount}
               onProfilesChanged={loadReferenceProfiles}
@@ -813,14 +802,10 @@ function App() {
     </div>}
     </BillContext.Provider>
 
-    {modelSettingsOpen && tutorialCapturing && <Modal open title="正在暂停教程录制" footer={null} closable={false} maskClosable={false} keyboard={false}>
-      <p>正在保存当前片段，完成后将打开设置。</p>
-    </Modal>}
-    {modelSettingsOpen && !tutorialCapturing && <ModelSettings
+    {modelSettingsOpen && <ModelSettings
       key={modelSettingsOpen}
       initialModule={modelSettingsOpen}
       providers={moduleProviders}
-      fallbackProvider={modelProvider}
       onSaved={loadModuleProviders}
       onClose={() => setModelSettingsOpen(false)}
     />}

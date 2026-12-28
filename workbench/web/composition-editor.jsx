@@ -3,7 +3,7 @@ import {Select} from 'antd';
 import {Player} from '@remotion/player';
 import {Film} from '../video/film';
 import {request, uploadFile} from './api';
-import {Icon} from './ui';
+import {Icon, ModelSettingsLink} from './ui';
 import {VisualChoice} from './video-styles';
 import {ShotDirection, StyleReview} from './shot-direction';
 
@@ -89,7 +89,7 @@ function Captions({comp, edit}) {
   </div>;
 }
 
-function Assistant({run, onSettings, disabled, job}) {
+function Assistant({run, onSettings, disabled, job, storyboardModel}) {
   const {shots, movie} = job.composition;
   const prompt = !movie && job.composition.prompt;
   const dialogue = [...(job.composition.dialogue || []), ...(job.questions || [])];
@@ -119,30 +119,33 @@ function Assistant({run, onSettings, disabled, job}) {
       const sent = text;
       if (await run(direct ? 'revise' : 'plan', {instruction:sent})) setText(value => value === sent ? '' : value);
     }}>{prompt ? '发送并生成新版' : '生成修改建议'}</button></>}
-    <button className="text-button" onClick={() => onSettings('storyboard')}>分镜模型设置</button>
+    <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={() => onSettings('storyboard')}/>
   </div>;
 }
 
-function VoiceOver({run, disabled}) {
+function VoiceOver({run, disabled, voiceModel, onSettings}) {
   const [text,setText] = useState('');
   const [catalog,setCatalog] = useState([]);
-  const [voice,setVoice] = useState('');
+  const [preferredVoice,setVoice] = useState('');
   useEffect(() => { request('/api/voice-catalog').then(data => {
-    setCatalog(data.voices); setVoice(data.voices[0]?.id || '');
+    setCatalog(data.voices);
   }).catch(() => {}); }, []);
+  const availableVoices = catalog.filter(item => item.model === voiceModel);
+  const voice = availableVoices.find(item => item.id === preferredVoice)?.id || availableVoices[0]?.id;
   return <details>
     <summary>添加 AI 旁白</summary>
+    <ModelSettingsLink label="配音模型" model={voiceModel} onClick={() => onSettings('voice')}/>
     <textarea aria-label="旁白文稿" placeholder="输入要朗读的旁白" rows={4}
       value={text} maxLength={2000} onChange={e => setText(e.target.value)}/>
     <Select value={voice || undefined} disabled={disabled} aria-label="旁白音色" onChange={setVoice}
-      options={catalog.filter(v => v.model === 'cosyvoice-v3-flash').map(v => ({value:v.id,label:v.label}))}/>
+      options={availableVoices.map(v => ({value:v.id,label:v.label}))}/>
     <button className="secondary" disabled={!voice || !text.trim() || disabled}
       onClick={() => run('voice',{instruction:text, voice})}>生成并添加旁白</button>
     <small>旁白由已配置的配音服务生成，按服务商规则计费。</small>
   </details>;
 }
 
-export default function CompositionEditor({job, onChange, onSettings, styleOptions}) {
+export default function CompositionEditor({job, onChange, onSettings, styleOptions, storyboardModel, voiceModel}) {
   const comp = job.composition;
   const {clips, shots, canvas} = comp;
   const {frames} = canvas;
@@ -257,7 +260,7 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
                 {!busy && <>
                 <button className="secondary" disabled={busy} onClick={() => run('generate',{autoExport:true})}>生成动画</button>
                 <small>全片使用程序化矢量绘图和参数化动画。</small></>}
-                <button className="wb-ghost-btn" onClick={() => onSettings('storyboard')}>分镜模型设置</button>
+                <ModelSettingsLink label="分镜模型" model={storyboardModel} onClick={() => onSettings('storyboard')}/>
               </>}
             </div>}
         </div>
@@ -294,7 +297,7 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
         <fieldset className="mix-group" disabled={editingLocked || !frames}>
           {panel === 'music' && <>
             <b>声音素材</b>
-            <VoiceOver run={run} disabled={busy || dirty}/>
+            <VoiceOver run={run} disabled={busy || dirty} {...{voiceModel, onSettings}}/>
             {job.generators.music && <details><summary>生成配乐</summary>
               <textarea placeholder="描述音乐的风格、节奏与情绪" value={musicPrompt} maxLength={2000}
                 onChange={e => setMusicPrompt(e.target.value)}/>
@@ -343,7 +346,8 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
               <button className="primary" disabled={!instruction.trim()} onClick={() => run('redraw',{index:shot,instruction,autoExport:true})}>调用模型重绘本镜</button>
             </> : <p>{needsArt ? '先生成动画，再按镜头编辑。' : '保留原片画面，编辑声音不会重做分镜。'}</p>}
           </>}
-          {panel === 'assistant' && <Assistant job={job} run={run} onSettings={onSettings} disabled={busy || dirty}/>}
+          {panel === 'assistant' && <Assistant job={job} run={run} onSettings={onSettings}
+            storyboardModel={storyboardModel} disabled={busy || dirty}/>}
           {panel === 'captions' && <Captions comp={comp} key={job.revision} edit={edit}/>}
         </fieldset>
       </aside>

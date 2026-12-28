@@ -13,7 +13,8 @@ from . import composition as edit, composition_media as media, creative_provider
 from .commercial_sound import write_foley
 from .contracts import field
 from .job_store import JobStore
-from .jobs import Conflict, now_ms, upgrade_reference, VOICE_CATALOG
+from .jobs import Conflict, now_ms, upgrade_reference
+from .model_provider import DEFAULT_VOICE_MODEL, VOICE_CATALOG
 from .media import FPS, srt
 from .picture_cache import digest, picture_key
 from .production import ROOT, cached_result, drawing_input, node_task, request_digest
@@ -390,8 +391,16 @@ class Projects:
         if target in ("preview", "export") and comp.get("prompt") and not comp["shots"] and not comp.get("movie"):
             raise ValueError("请先生成动画。")
         pid = p["id"]
-        stop = self.stops[pid] = Event()
         run = dict(id=uuid4().hex, revision=p["revision"], target=target, input=data, started=now_ms())
+        if target in ("generate", "redraw", "plan", "revise"):
+            run["modelChoice"] = self.jobs.storyboard_provider().resolve_choice(data.get("model"), "high")
+        if target == "voice":
+            provider = self.jobs.model_provider
+            run["voiceModel"] = data.get("voiceModel") or (provider.voice_public()["model"] if provider else DEFAULT_VOICE_MODEL)
+            voice = data.get("voice", "longanzhi_v3")
+            if not any(item["id"] == voice and item["model"] == run["voiceModel"] for item in VOICE_CATALOG["voices"]):
+                raise ValueError("请选择可用音色。")
+        stop = self.stops[pid] = Event()
         p.update(run=run, status="queued", error=None, progressText="排队中", proposal=None)
         self.save(p)
         self.jobs.executor.submit(self.run, p, stop)
@@ -500,8 +509,8 @@ class Projects:
             return {"composition": comp}
         if target in ("generate", "redraw", "plan", "revise"):
             provider = self.jobs.storyboard_provider()
-            choice = provider.resolve_choice(data.get("model"), "high")
-            model = provider.runtime_config(choice["id"], choice["effort"])
+            choice = run.get("modelChoice") or provider.resolve_choice(data.get("model"), "high")
+            model = provider.runtime_config(choice["id"], choice["effort"], choice["baseUrl"], choice["api"])
             profile = selected_profile(folder, comp)
 
             def ask(prompt):
@@ -596,7 +605,7 @@ class Projects:
         if target == "voice":
             progress("生成旁白")
             voice = data.get("voice", "longanzhi_v3")
-            model = data.get("voiceModel", "cosyvoice-v3-flash")
+            model = run.get("voiceModel") or data.get("voiceModel", DEFAULT_VOICE_MODEL)
             if not any(v["id"] == voice and v["model"] == model for v in VOICE_CATALOG["voices"]):
                 raise ValueError("请选择可用音色。")
             audio, _ = self.jobs.production.voice(data["instruction"], model, voice)

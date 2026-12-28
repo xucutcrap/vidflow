@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Select} from 'antd';
 import {request} from './api';
-import {SkeletonLines, effortOptions, selectClassNames, useMinSkeleton} from './ui';
+import {ModelSettingsLink, SkeletonLines, effortOptions, selectClassNames, useMinSkeleton} from './ui';
 
 export const draftKey = id => `video-factory.draft.${id}`;
 
@@ -101,7 +101,7 @@ function useDraft(job) {
    ============================================================================ */
 function ScriptEditorBody({
   job, busy, onAction,
-  prompt, setPrompt, modelProvider, modelId, setModelId, reasoningEffort, setReasoningEffort, openSettings,
+  prompt, setPrompt, scriptModel, reasoningEffort, setReasoningEffort, openSettings,
 }) {
   const {title, setTitle, narration, setNarration, saveState, saveError} = useDraft(job);
   const [feedback, setFeedback] = useState('');
@@ -144,7 +144,6 @@ function ScriptEditorBody({
     ? `${Math.floor(estSeconds / 60)}分${String(estSeconds % 60).padStart(2, '0')}秒`
     : `${estSeconds}秒`;
   const valid = length > 0 && title.trim().length >= 2;
-  const visibleModels = modelProvider?.visibleModels || [];
 
   const saveBadge = saveState === 'saving' ? {text: '正在保存…', cls: 'is-checking'}
     : saveState === 'saved' ? {text: '已保存', cls: 'is-ok'}
@@ -234,17 +233,10 @@ function ScriptEditorBody({
       <aside className="wb-pane wb-pane-right wb-script-inspector">
         <div className="wb-pane-header">
           <span className="wb-pane-title">生成设置</span>
-          <button type="button" className="text-button" onClick={openSettings}>配置口播模型</button>
+          <ModelSettingsLink label="口播模型" model={scriptModel} onClick={openSettings}/>
         </div>
 
         <div className="wb-form-stack">
-          <label className="wb-field">
-            <span>生成模型</span>
-            <Select className="workbench-select" classNames={selectClassNames} aria-label="生成模型"
-              value={modelId || undefined} disabled={locked || !visibleModels.length}
-              placeholder="请选择模型" onChange={setModelId}
-              options={visibleModels.map(m => ({value: m, label: m}))}/>
-          </label>
           <label className="wb-field">
             <span>推理强度</span>
             <Select className="workbench-select" classNames={selectClassNames} aria-label="推理强度"
@@ -260,8 +252,8 @@ function ScriptEditorBody({
               placeholder="用一个具体问题开场，保留限定语和出处。"
               onChange={event => setFeedback(event.target.value)}/>
           </label>
-          <button type="button" className="secondary wb-full-btn" disabled={locked || !prompt?.trim() || !modelId}
-            onClick={() => onAction('regenerate', {title, narration, feedback, prompt, model: modelId, reasoningEffort})}>
+          <button type="button" className="secondary wb-full-btn" disabled={locked || !prompt?.trim() || !scriptModel}
+            onClick={() => onAction('regenerate', {title, narration, feedback, prompt, reasoningEffort})}>
             重新生成口播稿
           </button>
         </div>}
@@ -278,8 +270,8 @@ function ScriptEditorBody({
         </details>
         {!hasDraft && <>
           {!locked && !prompt.trim() && <span className="inline-error" role="status">请填写口播提示词</span>}
-          <button type="button" className="primary wb-full-btn" disabled={locked || !prompt.trim() || !modelId}
-            onClick={() => onAction('generate_script', {prompt, model: modelId, reasoningEffort})}>
+          <button type="button" className="primary wb-full-btn" disabled={locked || !prompt.trim() || !scriptModel}
+            onClick={() => onAction('generate_script', {prompt, reasoningEffort})}>
             {generating ? '正在生成口播稿…' : '生成口播稿'}
           </button>
         </>}

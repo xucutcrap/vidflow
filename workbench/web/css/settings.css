@@ -126,8 +126,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--edge-soft);
 }
 
 .model-list-heading {
@@ -138,32 +136,10 @@
   flex-wrap: wrap;
 }
 
-.model-list-title-group {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.model-list-title-group h3 {
+.model-list-heading h3 {
   font-size: 13px;
   font-weight: 650;
   color: var(--ink);
-}
-
-.model-list-head-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.model-select-all {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  cursor: pointer;
 }
 
 .model-list-options {
@@ -190,4 +166,15 @@
 
 .model-option:hover {
   background: var(--surface);
+}
+
+.model-option:has(input:checked) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.wb-model-link {
+  text-align: left;
+  overflow-wrap: anywhere;
+  align-self: flex-start;
 }

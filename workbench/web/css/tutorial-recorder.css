@@ -5,14 +5,11 @@
 .wb-sidebar.is-collapsed .tutorial-recorder .wb-nav-label { display: none; }
 .tutorial-panel { color: var(--ink); font-size: 13px; line-height: 1.5; }
 .tutorial-panel p { margin: 0; }
-.tutorial-panel .tutorial-description { color: var(--muted); font-size: 13px; }
-.tutorial-steps { display: grid; gap: 15px; padding: 18px 0; margin-top: 17px; border-top: 1px solid var(--edge-soft); }
-.tutorial-steps > div { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
-.tutorial-step-number { display: grid; place-items: center; flex: none; width: 19px; height: 19px; border: 1px solid var(--edge); border-radius: 50%; color: var(--muted); font-size: 11px; font-weight: 650; }
-.tutorial-steps p, .tutorial-session { display: grid; gap: 3px; min-width: 0; }
-.tutorial-steps strong, .tutorial-session strong { font-size: 13px; font-weight: 650; }
-.tutorial-steps small, .tutorial-session small { overflow-wrap: anywhere; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.tutorial-session { margin: 17px 0 18px; padding: 13px 14px; border: 1px solid var(--edge-soft); border-radius: 8px; background: var(--surface-alt); }
+.tutorial-session { display: grid; gap: 4px; min-width: 0; margin: 8px 0 18px; padding: 13px 14px; border: 1px solid var(--edge-soft); border-radius: 8px; background: var(--surface-alt); }
+.tutorial-session strong { font-size: 13px; font-weight: 650; }
+.tutorial-session small { overflow-wrap: anywhere; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.tutorial-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.tutorial-mic { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
 .tutorial-actions { flex-wrap: wrap; }
 .tutorial-panel .tutorial-note { margin-top: 17px; padding-top: 13px; border-top: 1px solid var(--edge-soft); color: var(--subtle); font-size: 11px; line-height: 1.65; }
 .tutorial-panel .tutorial-alert { margin-top: 12px; color: var(--rust); font-size: 12px; overflow-wrap: anywhere; }
