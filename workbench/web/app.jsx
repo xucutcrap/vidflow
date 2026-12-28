@@ -237,8 +237,8 @@ function App() {
   const providerVersion = useRef(0);
   const loadModuleProviders = useCallback(async () => {
     const generation = ++providerVersion.current;
-    const entries = await Promise.all(['script', 'storyboard', 'reference'].map(async module => {
-      const config = await request(`/api/model-modules/${module}`);
+    const entries = await Promise.all(['script', 'storyboard', 'reference', 'cover'].map(async module => {
+      const config = await request(module === 'cover' ? '/api/cover-provider' : `/api/model-modules/${module}`);
       return [module, config];
     }));
     if (generation !== providerVersion.current) return;
@@ -744,6 +744,7 @@ function App() {
 
             {activeView === 'project' && !showWorkspaceSkeleton && !viewingStep && activeJob && activeJob.stage === 'final' && activeJob.status === 'completed' && <Delivery
               key={activeJob.id} job={activeJob} request={request} onRewind={setRewindTarget} busy={busy}
+              imageService={moduleProviders.cover} onOpenModelSettings={() => setModelSettingsOpen('cover')}
               {...{styleOptions, onAction}} actionError={error}
             />}
 

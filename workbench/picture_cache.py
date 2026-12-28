@@ -27,7 +27,8 @@ def digest(path):
 
 def picture_key(timeline, folder, mode):
     files = [ROOT / 'package-lock.json', ROOT / 'workbench/render.mjs', ROOT / 'workbench/render-assets.mjs',
-             ROOT / 'workbench/picture-frames.mjs', *sorted((ROOT / 'workbench/video').glob('*.*'))]
+             ROOT / 'workbench/render-chrome.sh', ROOT / 'workbench/picture-frames.mjs',
+             *sorted((ROOT / 'workbench/video').glob('*.*'))]
     files.extend(folder / 'evidence' / item['file'] for item in (timeline.get('assets') or {}).values())
     if timeline.get('productionMode') == 'live_host':
         effects = timeline.get('hostEffects') or {}

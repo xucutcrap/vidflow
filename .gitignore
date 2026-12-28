@@ -17,4 +17,5 @@ __pycache__/
 /examples/
 /tests/*
 !/tests/test_vibe_motion.py
+!/tests/render-browser.test.mjs
 /docs/

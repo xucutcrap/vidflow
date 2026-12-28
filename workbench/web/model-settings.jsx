@@ -7,6 +7,7 @@ const SETTINGS_TABS = [
   {id: 'script', label: '口播模型'},
   {id: 'storyboard', label: '分镜模型'},
   {id: 'reference', label: '参考片拆解'},
+  {id: 'cover', label: '封面模型'},
   {id: 'voice', label: '配音服务'},
 ];
 const TEXT_MODULES = ['script', 'storyboard', 'reference'];
@@ -32,6 +33,13 @@ export function ModelSettings({initialModule = 'script', providers = {}, fallbac
     script: makeModuleDraft(providers.script || fallbackProvider),
     storyboard: makeModuleDraft(providers.storyboard || fallbackProvider),
     reference: makeModuleDraft(providers.reference || fallbackProvider),
+    cover: {
+      baseUrl: providers.cover?.baseUrl || 'https://api.openai.com/v1',
+      model: providers.cover?.model || 'gpt-image-2',
+      hasApiKey: Boolean(providers.cover?.ready),
+      apiKey: '',
+      dirty: false,
+    },
   }));
   const [voiceKey, setVoiceKey] = useState('');
   const savedConcurrency = providers.storyboard?.shotConcurrency ?? 6;
@@ -116,7 +124,7 @@ export function ModelSettings({initialModule = 'script', providers = {}, fallbac
     const dirtyModules = TEXT_MODULES.filter(id => drafts[id].dirty);
     const hasVoiceInput = voiceKey.trim().length > 0;
 
-    if (!dirtyModules.length && !hasVoiceInput && shotConcurrency === savedConcurrency) {
+    if (!dirtyModules.length && !drafts.cover.dirty && !hasVoiceInput && shotConcurrency === savedConcurrency) {
       if (activeTab === 'voice' && voiceKey.length > 0 && !hasVoiceInput) {
         setError('请输入有效的百炼 API Key。');
         return;
@@ -158,6 +166,15 @@ export function ModelSettings({initialModule = 'script', providers = {}, fallbac
           setVoiceProvider(updatedVoice);
         } catch (err) {
           setActiveTab('voice');
+          throw err;
+        }
+      }
+      if (drafts.cover.dirty) {
+        try {
+          const {baseUrl, model, apiKey} = drafts.cover;
+          await request('/api/cover-provider', {baseUrl, model: model.trim(), apiKey});
+        } catch (err) {
+          setActiveTab('cover');
           throw err;
         }
       }
@@ -221,7 +238,27 @@ export function ModelSettings({initialModule = 'script', providers = {}, fallbac
             onChange={event => { setVoiceKey(event.target.value); setError(''); setNotice(''); }}
             placeholder={voiceProvider?.hasApiKey ? '已保存在本机，输入新密钥可替换' : '粘贴百炼 API Key'}/>
         </label>
-      </section> : <section className="model-text-settings">
+      </section> : activeTab === 'cover' ? <div className="wb-form-stack">
+        <p className="model-settings-intro">需支持 /images/edits 和多图输入。</p>
+        <label className="wb-field">
+          <span>API 基础地址</span>
+          <input type="url" value={currentDraft.baseUrl} disabled={busy}
+            onChange={event => updateDraft('cover', {baseUrl: event.target.value})}/>
+        </label>
+        <div className="wb-settings-row-2">
+          <label className="wb-field">
+            <span>图像模型</span>
+            <input value={currentDraft.model} disabled={busy}
+              onChange={event => updateDraft('cover', {model: event.target.value})}/>
+          </label>
+          <label className="wb-field">
+            <span>API 密钥</span>
+            <input type="password" autoComplete="new-password" value={currentDraft.apiKey} disabled={busy}
+              onChange={event => updateDraft('cover', {apiKey: event.target.value})}
+              placeholder={currentDraft.hasApiKey ? '地址不变时可沿用现有密钥' : '粘贴 API 密钥'}/>
+          </label>
+        </div>
+      </div> : <section className="model-text-settings">
         <div className="wb-form-stack">
           {activeTab === 'storyboard' && <label className="wb-field">
             <span>画面生成并发数</span>

@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 
 from . import collage, usage, direction, pace, quick_motion
 from .commercial import VERSION as CINEMA_VERSION, narration_slice
+from .cover_design import cover_inputs, generate_cover, image_connection
+from .publication import COVER_FORMATS, cover_status, format_cover, video_details
 from .contracts import can_resume, article_url, normalize, x_post_url, pasted_article, validate_draft, validate_script, validate_storyboard
 from .styles import directed_style, resolve_style, video_preset_snapshot
 from .picture_cache import ReviewRenderer
@@ -133,6 +135,7 @@ class Jobs:
         self.review_renderer = None
         self.model_provider = model_provider
         self.lock = RLock()
+        self.cover_generations = set()
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="video")
         self.futures = {}
         self.cancel_events = {}
@@ -709,6 +712,42 @@ class Jobs:
                 asset["file"] for asset in self.evidence(job_id).values()}:
             raise FileNotFoundError
         return self.folder(job_id) / "evidence" / filename
+
+    def design_cover(self, job_id, data):
+        folder = self.folder(job_id)
+        video = folder / "final.mp4"
+        with self.lock:
+            job = self.read(job_id)
+            if job["status"] != "completed" or job["version"] != data.get("version"):
+                raise Conflict("请在当前版本的成片交付页生成封面。")
+            if job_id in self.cover_generations:
+                raise Conflict("该任务的封面正在生成，请稍候。")
+            video_revision = video.stat().st_mtime_ns
+            style = data.get("format")
+            if style is None:
+                video_info = video_details(video, video_revision)
+                style = "portrait" if video_info["height"] > video_info["width"] else "landscape"
+            if not isinstance(style, str) or style not in COVER_FORMATS:
+                raise ValueError("请选择抖音横版或竖版封面。")
+            inputs = cover_inputs(data, self.evidence(job_id))
+            connection = image_connection(self.model_provider)
+            if not connection[1]:
+                raise ValueError("请在模型设置中保存支持图像编辑的网关密钥，或配置独立图像服务。")
+            self.cover_generations.add(job_id)
+        try:
+            with tempfile.TemporaryDirectory(prefix="cover-", dir=self.root) as work:
+                with self.ledger.bind(job_id, "cover"), usage.track("定制封面", cause="redo" if format_cover(folder, style).exists() else "first"):
+                    generated = generate_cover(folder, job, Path(work), inputs, connection, style)
+                with self.lock:
+                    current = self.read(job_id)
+                    if (current["status"] != "completed" or current["version"] != job["version"]
+                            or video.stat().st_mtime_ns != video_revision):
+                        raise Conflict("成片已更新，请在最新版本重新生成封面。")
+                    generated.replace(format_cover(folder, style))
+                    return cover_status(folder)
+        finally:
+            with self.lock:
+                self.cover_generations.discard(job_id)
 
     def upload_evidence(self, job_id, version, filename, stream, length):
         def check(job):
@@ -1627,8 +1666,8 @@ class Jobs:
     def delete(self, job_id):
         with self.lock:
             job = self.read(job_id)
-            if job["status"] in ("running", "queued"):
-                raise Conflict("任务暂停或结束后才能删除。")
+            if job["status"] in ("running", "queued") or job_id in self.cover_generations:
+                raise Conflict("任务暂停或结束、封面生成完成后才能删除。")
             folder = self.folder(job_id)
             if self.review_renderer and self.review_renderer.folder == folder:
                 self.review_renderer.stop()

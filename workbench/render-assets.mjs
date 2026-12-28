@@ -1,8 +1,23 @@
 import {copyFile, mkdtemp, rm} from 'node:fs/promises';
-import {constants} from 'node:fs';
+import {constants, existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {bundle} from '@remotion/bundler';
+
+// The render and thumbnail CLIs each own one project per process. Remotion
+// emulates its viewport but doesn't size desktop Chrome's native window.
+// On macOS a parallel capture beyond that surface can tile the top-left
+// corner. Allow room for the window frame and toolbar, even for portrait
+// projects. The composition and capture scale still set the output size.
+export function renderBrowser(project) {
+  const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const executable = process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined);
+  if (!executable || process.platform !== 'darwin') return executable;
+  process.env.VIDEO_FACTORY_CHROME = executable;
+  process.env.VIDEO_FACTORY_WINDOW_SIZE = `${(project.width || 1080) + 64},${(project.height || 1920) + 192}`;
+  return fileURLToPath(new URL('./render-chrome.sh', import.meta.url));
+}
 
 export async function bundleTimeline(source, project) {
   const folder = dirname(source);

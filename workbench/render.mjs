@@ -3,14 +3,13 @@ import {createHash} from 'node:crypto';
 import {mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {existsSync, linkSync, statfsSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
-import {bundleTimeline} from './render-assets.mjs';
+import {bundleTimeline, renderBrowser} from './render-assets.mjs';
 import {pictureRuns} from './picture-frames.mjs';
 import {renderFrames, renderMedia, selectComposition, stitchFramesToVideo} from '@remotion/renderer';
 
 const [source, output, frames, mode, cacheKey] = process.argv.slice(2);
 const {hostMeasurements, hostEventDrafts, hostClearances, ...project} = JSON.parse(await readFile(source, 'utf8'));
-const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const browserExecutable = process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined);
+const browserExecutable = renderBrowser(project);
 const inputProps = {project, frames: Number(frames)};
 const serveUrl = await bundleTimeline(source, project);
 const commercial = (project.cinemaVersion === 1 || project.scenes.some(scene => scene.cinema?.length));

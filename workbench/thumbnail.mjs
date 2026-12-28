@@ -1,12 +1,10 @@
 import { readFile, rm } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import {bundleTimeline} from './render-assets.mjs';
+import {bundleTimeline, renderBrowser} from './render-assets.mjs';
 import { renderStill, selectComposition } from '@remotion/renderer';
 
 const [source, ...shots] = process.argv.slice(2);
 const {hostMeasurements, hostEventDrafts, hostClearances, ...project} = JSON.parse(await readFile(source, 'utf8'));
-const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const browserExecutable = process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined);
+const browserExecutable = renderBrowser(project);
 const serveUrl = await bundleTimeline(source, project);
 const inputProps = {project, frames: project.frames};
 const chromiumOptions = (project.cinemaVersion === 1 || project.scenes.some(scene => scene.cinema?.length)) ? {gl: process.env.VIDEO_FACTORY_GL || 'angle'} : undefined;
