@@ -5,7 +5,7 @@ import {poll, request} from './api';
 
 const labels = {
   article:'来源', script:'口播', voice:'配音', recording:'真人录制', storyboard:'分镜', preview:'审片', final:'导出',
-  cover:'定制封面', download:'下载', analysis:'拆解', rewrite:'口播改写', job:'视频创作', reference:'参考片库',
+  cover:'定制封面', download:'下载', analysis:'拆解', rewrite:'口播改写', job:'视频创作', reference:'参考视频',
   legacy:'历史记录', unclassified:'历史间隔', waiting:'失败或取消后等待', choose:'选择音色', style:'选择画风',
   awaiting_upload:'等待上传', ready_to_transcribe:'待转写', transcript_review:'校对实录', approved:'已确认',
   first:'首次执行', manual:'手动重试', auto:'自动重试', redo:'主动重做', resume:'继续制作',
@@ -49,10 +49,12 @@ function fmtCount(n) {
 
 function tokenBreakdown(units) {
   const count = key => Number(units[key] || 0).toLocaleString('zh-CN');
+  const unsplit = units.totalTokens ? `${count('totalTokens')} Token（未区分输入和输出）` : '';
+  if (unsplit && !units.input && !units.output && !units.cacheRead && !units.cacheWrite) return unsplit;
   let text = `输入 ${count('input')} / 输出 ${count('output')} Token`;
   if (Number(units.cacheRead) > 0) text += ` · 缓存读取 ${count('cacheRead')}`;
   if (Number(units.cacheWrite) > 0) text += ` · 缓存写入 ${count('cacheWrite')}`;
-  return text;
+  return unsplit ? text + ' · ' + unsplit : text;
 }
 
 function formatUnitsSummary(units, calls = 0, legacy = false) {
@@ -62,7 +64,7 @@ function formatUnitsSummary(units, calls = 0, legacy = false) {
   const out = Number(u.output || 0);
   const cache = Number(u.cacheRead || 0);
   const cacheWrite = Number(u.cacheWrite || 0);
-  if (inp > 0 || out > 0 || cache > 0 || cacheWrite > 0 || ['input', 'output', 'cacheRead', 'cacheWrite'].some(key => key in u)) {
+  if (u.totalTokens || inp > 0 || out > 0 || cache > 0 || cacheWrite > 0 || ['input', 'output', 'cacheRead', 'cacheWrite'].some(key => key in u)) {
     parts.push(tokenBreakdown(u));
   }
   if (Number(u.characters) > 0) parts.push(`${fmtCount(u.characters)} 字符`);
@@ -77,7 +79,7 @@ function formatUnitsSummary(units, calls = 0, legacy = false) {
 
 function TokenSummary({stats}) {
   const units = stats.units || {};
-  const total = ['input', 'output', 'cacheRead', 'cacheWrite'].reduce((sum, key) => sum + Number(units[key] || 0), 0);
+  const total = ['totalTokens', 'input', 'output', 'cacheRead', 'cacheWrite'].reduce((sum, key) => sum + Number(units[key] || 0), 0);
   const recorded = Number(stats.tokenCalls || 0);
   const missing = Math.max(0, Number(stats.calls || 0) - recorded);
   return <div className="vf-token-summary">

@@ -1,5 +1,6 @@
 """Run the workbench on loopback with a small same-origin HTTP API."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -24,15 +25,20 @@ from .publication import COVER_FORMATS, COVER_NAME, cover_revision, current_cove
 from .recording import UploadTooLarge
 from .scenarios import ACTIVE_SCENARIOS, DEFAULT_SCENARIO
 from .styles import STYLES
+from .skill_films import Films, usage_rows
+from .skill_library import receive
+from .skill_agent import probe as probe_skill_model
 from .tutorials import Tutorials
 
 FILES = {"sample.mp4", "final.mp4", "subtitles.srt", COVER_NAME, "narration.wav", "voice-preview.wav"}
 COVER_FILES = {f"cover-{style}.jpg": style for style in COVER_FORMATS}
 
 
-def bind_handler(jobs, static, model_provider, douyin=None):
+def bind_handler(jobs, static, model_provider, douyin=None, preview_pool=None):
     douyin = douyin or DouyinLibrary(jobs.root.parent / "douyin", model_provider=model_provider)
     projects = Projects(jobs)
+    films = Films(jobs.root.parent, model_provider, jobs.production, preview_pool)
+    douyin.bind_skills(films.lib)
     tutorials = Tutorials(jobs.root.parent / "tutorials")
 
     def selected_reference(data, item):
@@ -107,6 +113,32 @@ def bind_handler(jobs, static, model_provider, douyin=None):
             url = urlsplit(self.path)
             parts = url.path.strip("/").split("/")
             if method == "GET":
+                if parts == ["api","skills"]:
+                    return self.json(200, {"skills": films.lib.list(), "projects": films.list()})
+                if len(parts)==5 and parts[:2]==["api","skills"] and parts[4]=="export":
+                    return self.send_file(films.lib.export(parts[2],int(parts[3])), True, parts[2]+".zip")
+                if parts == ["api","films"]:
+                    return self.json(200, {"projects":films.list()})
+                if len(parts) == 4 and parts[:2] == ["api", "films"] and parts[3] == "narration.wav":
+                    return self.send_file(films.speech_track(parts[2]))
+                if (len(parts) == 5 and parts[:2] == ["api", "films"] and parts[3] == "speech"
+                        and re.fullmatch(r"[0-9]{1,6}\.wav", parts[4])):
+                    return self.send_file(films.speech_clip(parts[2], int(parts[4][:-4])))
+                if len(parts) == 4 and parts[:2] == ["api", "films"] and parts[3] == "review.wav":
+                    options = parse_qs(url.query)
+                    version = options.get("version", [None])[0]
+                    if version not in (None, "original", "enhanced"):
+                        raise ValueError("请选择原声或增强版")
+                    enhanced = None if version is None else version == "enhanced"
+                    return self.send_file(films.review_audio(parts[2], enhanced, sample=options.get("sample") == ["1"]))
+                if len(parts) == 4 and parts[:2] == ["api", "films"] and parts[3] == "cover.jpg":
+                    return self.send_file(films.cover(parts[2]))
+                if len(parts)==3 and parts[:2]==["api","films"]:
+                    return self.json(200, films.detail(parts[2]))
+                if len(parts)==5 and parts[:2]==["api","films"] and parts[3] in ("clips","exports"):
+                    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(mp4|jpg|png|srt|json)",parts[4]):
+                        raise FileNotFoundError
+                    return self.send_file(films.folder(parts[2])/parts[3]/parts[4], url.query=="download=1")
                 if url.path == "/api/frontend-version":
                     return self.json(200, frontend_version(static))
                 asset = static_file(static, url.path)
@@ -116,8 +148,8 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     return self.send_file(tutorials.file(parts[2], unquote(parts[3])), url.query == "download=1")
                 if parts == ["api", "usage", "rates"]:
                     models = {"cosyvoice-v3-flash", "cosyvoice-v3-plus", "qwen3-asr-flash"}
-                    for module in ("script", "storyboard", "reference"):
-                        provider = model_provider if module == "script" else model_provider.module(module)
+                    for module in ("script", "storyboard", "transcription", "reference"):
+                        provider = model_provider.module(module)
                         selected = provider.public()["defaultModel"]
                         if selected:
                             models.add(selected)
@@ -133,10 +165,14 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     if category not in ("job", "reference") or not 0 <= start < end <= 2**63 - 1:
                         raise ValueError("请选择有效的统计范围。")
                     filters = {k: query[k] for k in ("model", "provider", "stage", "phase", "reason", "shot", "batch", "kind") if query.get(k)}
+                    film_projects = list(films.projects(owner)) if not owner or category == "job" else []
                     result = jobs.ledger.report(owner, category, start, end,
-                        max(0, int(query.get("offset", 0))), 50, filters)
+                        max(0, int(query.get("offset", 0))), 50, filters,
+                        extra_rows=(row for p in film_projects for row in usage_rows(p)))
                     if not owner or category == "reference":
                         items = jobs.store.list(summary=True)["jobs"] + projects.store.list(summary=True)["jobs"]
+                        items.extend(dict(id=p["id"], sourceTitle=p["name"], status=p["status"], stage="composition")
+                                     for p in film_projects)
                         result["names"] = {j["id"]: (j.get("draft") or {}).get("title") or j.get("sourceTitle") for j in items}
                         if owner:
                             result["linked"] = [j["id"] for j in items if (j.get("referenceProfile") or {}).get("id") == owner]
@@ -158,11 +194,15 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     result = jobs.list(summary=summary)
                     if summary:
                         result["jobs"].extend(projects.store.list(summary=True)["jobs"])
+                        result["jobs"].extend(films.summaries())
                         result["jobs"].sort(key=lambda j: j.get("createdAt", 0), reverse=True)
                     return self.json(200, result)
                 if parts == ["api", "scenarios"]:
                     return self.json(200, {"default": DEFAULT_SCENARIO.id,
                                            "scenarios": [item.public() for item in ACTIVE_SCENARIOS.values()]})
+                if parts == ["api", "model-settings"]:
+                    return self.json(200, {**model_provider.settings(), "voice": model_provider.voice_public(),
+                                           "cover": image_service_info(model_provider)})
                 if parts == ["api", "model-provider"]:
                     return self.json(200, model_provider.public())
                 if len(parts) == 3 and parts[:2] == ["api", "model-modules"]:
@@ -259,6 +299,10 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                         return self.send_file(cover, url.query == "download=1")
                     return self.send_file(folder / parts[3], url.query == "download=1")
             if method == "POST":
+                if (parts==["api","skills","upload"] and self.headers.get("Origin") in (None,f"http://{host}")
+                        and self.headers.get_content_type()=="application/octet-stream"):
+                    self.connection.settimeout(120)
+                    return self.json(201,receive(films.lib.uploads,self.rfile,int(self.headers.get("Content-Length",0)),unquote(self.headers.get("X-Filename",""))))
                 if (len(parts) == 4 and parts[:2] == ["api", "tutorials"] and parts[3] == "chunks"
                         and self.headers.get("Origin") in (None, f"http://{host}")
                         and self.headers.get_content_type() == "application/octet-stream"):
@@ -293,7 +337,9 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                 analysis_request = (len(parts) == 6 and parts[:3] == ["api", "douyin", "downloads"]
                                     and parts[4] == "analysis" and parts[5] in ("refine", "rewrite"))
                 limit = (
-                    MAX_REQUEST_BYTES if cover_request
+                    8000000 if parts[:2] in (["api","films"],["api","skills"])
+                    else 2_000_000 if parts[:2] == ["api", "model-settings"]
+                    else MAX_REQUEST_BYTES if cover_request
                     else 8_000_000 if parts == ["api", "jobs"] or (len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] in ("actions", "draft", "alignment"))
                     else 1_000_000 if parts[:2] == ["api", "projects"]
                     else 1_000_000 if parts[:2] == ["api", "tutorials"]
@@ -307,6 +353,22 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict):
                     raise ValueError("请求数据格式错误。")
+                if parts[:2] in (["api","skills"],["api","films"]):
+                    try:
+                        if parts==["api","skills","probe"]:
+                            return self.json(200,probe_skill_model(model_provider,data["module"]))
+                        if parts==["api","skills"]:
+                            return self.json(201,films.derive(data,douyin))
+                        if len(parts)==3 and parts[1]=="skills":
+                            return self.json(200,films.lib.manage(parts[2],data))
+                        if parts==["api","films"]:
+                            return self.json(202,films.create(data))
+                        if len(parts)==3 and parts[1]=="films":
+                            films.action(parts[2],data)
+                            return self.json(200,films.detail(parts[2]))
+                    except (KeyError,TypeError,StopIteration,IndexError) as exc:
+                        raise ValueError("请核对版本、文件与工程字段") from exc
+                    raise FileNotFoundError
                 if parts == ["api", "tutorials"]:
                     return self.json(201, tutorials.create())
                 if len(parts) == 4 and parts[:2] == ["api", "tutorials"] and parts[3] == "export":
@@ -330,6 +392,17 @@ def bind_handler(jobs, static, model_provider, douyin=None):
                     return self.json(200, jobs.ledger.confirm(data))
                 if cover_request:
                     return self.json(200, jobs.design_cover(parts[2], data))
+                if parts == ["api", "model-settings", "models"]:
+                    return self.json(200, model_provider.preview_models(data))
+                if parts == ["api", "model-settings"]:
+                    fallback = None
+                    if "cover" in data:
+                        try:
+                            base_url, key, _ = image_connection(model_provider)
+                            fallback = {"baseUrl": base_url, "apiKey": key}
+                        except ValueError:
+                            pass
+                    return self.json(200, model_provider.save_settings(data, fallback))
                 if parts == ["api", "cover-provider"]:
                     with model_provider.lock:
                         fallback = None
@@ -411,6 +484,8 @@ def bind_handler(jobs, static, model_provider, douyin=None):
             if method == "DELETE":
                 if self.headers.get("Origin") not in (None, f"http://{host}"):
                     return self.json(403, {"error": "请从工作台提交操作。"})
+                if len(parts) == 3 and parts[:2] == ["api", "films"]:
+                    return self.json(200, films.delete(parts[2]))
                 if len(parts) == 3 and parts[:2] == ["api", "tutorials"]:
                     return self.json(200, tutorials.delete(parts[2]))
                 if len(parts) == 3 and parts[:2] == ["api", "jobs"]:
@@ -469,7 +544,9 @@ def run(port, data, production=None):
         jobs = Jobs(data / "jobs", production or Production(model_provider.dashscope_key_path), model_provider,
                     prerender=production is None and os.getenv("VIDEO_FACTORY_PRERENDER", "1") != "0")
         douyin = DouyinLibrary(data / "douyin", model_provider=model_provider)
-        with ThreadingHTTPServer(("127.0.0.1", port), bind_handler(jobs, static, model_provider, douyin)) as server:
+        previews = ThreadPoolExecutor(max_workers=1, thread_name_prefix="board-preview")
+        handler = bind_handler(jobs, static, model_provider, douyin, previews)
+        with ThreadingHTTPServer(("127.0.0.1", port), handler) as server:
             print(f"VidFlow 工作台 http://127.0.0.1:{server.server_port}", flush=True)
             try:
                 server.serve_forever()
@@ -478,6 +555,7 @@ def run(port, data, production=None):
             finally:
                 watcher.terminate()
                 watcher.wait()
+                previews.shutdown(wait=True, cancel_futures=True)
                 jobs.executor.shutdown(wait=True)
                 if jobs.review_renderer:
                     jobs.review_renderer.shutdown()

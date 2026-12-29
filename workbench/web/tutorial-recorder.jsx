@@ -5,7 +5,7 @@ import {TutorialCapture, sendTutorialChunk} from './tutorial-capture.mjs';
 import {Icon} from './ui';
 
 const stages = {source: '查看来源', article: '读取来源', script: '口播稿', voice: '配音', recording: '实录', storyboard: '分镜', preview: '全片审片', final: '导出'};
-const views = {project: '新建项目', styles: '风格库', reference: '参考片库', history: '任务历史', usage: '用量与耗时'};
+const views = {project: '新建项目', styles: '制作风格', reference: '参考视频', history: '项目管理', usage: '用量统计'};
 const statusLabels = {recording: '录制中', waiting: '正在跳过等待', manual: '手动暂停', privacy: '密钥输入期间暂停', controls: '面板打开，录制暂停'};
 const STORAGE_KEY = 'vidflow.tutorial.recovery';
 const WAIT_LEAD_MS = 800;

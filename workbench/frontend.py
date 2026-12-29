@@ -25,7 +25,7 @@ def watch_web(destination):
 
 
 SPA_ROUTE_RE = re.compile(
-    r"^/(?:studio(?:/[a-zA-Z0-9_-]{1,64})?|create|references|styles|history|usage(?:/(?:job|reference)/[a-zA-Z0-9_-]{1,64})?)/?$"
+    r"^/(?:studio(?:/[a-zA-Z0-9_-]{1,64})?|create|references|styles|film/[a-zA-Z0-9_-]{1,64}|history|usage(?:/(?:job|reference)/[a-zA-Z0-9_-]{1,64})?)/?$"
 )
 
 

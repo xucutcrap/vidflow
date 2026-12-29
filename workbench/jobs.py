@@ -26,7 +26,7 @@ from .picture_cache import ReviewRenderer
 from .production import DEFAULT_SCRIPT_PROMPT, LEGACY_SCRIPT_PROMPT, ModelTimeout, Production
 from .job_store import JobStore
 from .media import build_timeline
-from .model_provider import DEFAULT_SHOT_CONCURRENCY, DEFAULT_VOICE_MODEL, VOICE_CATALOG
+from .model_provider import DEFAULT_SHOT_CONCURRENCY, MAX_SHOT_CONCURRENCY, DEFAULT_VOICE_MODEL, VOICE_CATALOG
 from .evidence import ASSET_FILE, MAX_ASSETS, MAX_UPLOAD, ingest
 from . import host_effects, recording
 from .host_timeline import HOST_FRAMING_VERSION, compile_live, remap_host_beats, review_layout
@@ -118,6 +118,10 @@ def _fit_replica_labels(scene, issues, inspect):
 
 
 class Jobs:
+    def script_provider(self):
+        provider = self.model_provider
+        return provider.module("script") if hasattr(provider, "module") else provider
+
     def storyboard_provider(self):
         provider = self.model_provider
         return provider.module("storyboard") if hasattr(provider, "module") else provider
@@ -313,7 +317,7 @@ class Jobs:
                 compile_reference(reference_profile)
             else:
                 defer_style = True
-            model = self.model_provider.resolve_choice(model_id, reasoning_effort) if self.model_provider and model_id else None
+            model = self.script_provider().resolve_choice(model_id, reasoning_effort) if self.model_provider and model_id else None
             job_id = uuid4().hex
             folder = self.folder(job_id)
             folder.mkdir()
@@ -867,7 +871,7 @@ class Jobs:
     def _enqueue(self, job):
         stamp = now_ms()
         if self.model_provider and job.get("stage") == "script" and not job.get("modelId"):
-            model = self.model_provider.resolve_choice(None, "high")
+            model = self.script_provider().resolve_choice(None, "high")
             job.update(modelId=model["id"], reasoningEffort=model["effort"],
                        modelBaseUrl=model["baseUrl"], modelApi=model["api"])
         job.pop("referenceDetail", None)
@@ -1386,7 +1390,7 @@ class Jobs:
                 if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 3000:
                     raise ValueError("请输入 1–3000 字的口播提示词。")
                 if self.model_provider:
-                    model = self.model_provider.resolve_choice(data.get("model"), data.get("reasoningEffort", "high"))
+                    model = self.script_provider().resolve_choice(data.get("model"), data.get("reasoningEffort", "high"))
                     job.update(modelId=model["id"], reasoningEffort=model["effort"],
                                modelBaseUrl=model["baseUrl"], modelApi=model["api"])
                 job.update(scriptPrompt=prompt, stage="script", feedback="")
@@ -1401,7 +1405,7 @@ class Jobs:
                         raise ValueError("请输入 1–3000 字的口播提示词。")
                     job["scriptPrompt"] = prompt
                 if self.model_provider:
-                    model = self.model_provider.resolve_choice(data.get("model"), data.get("reasoningEffort", job.get("reasoningEffort", "high")))
+                    model = self.script_provider().resolve_choice(data.get("model"), data.get("reasoningEffort", job.get("reasoningEffort", "high")))
                     job.update(modelId=model["id"], reasoningEffort=model["effort"],
                                modelBaseUrl=model["baseUrl"], modelApi=model["api"])
                 existing_draft = job.get("draft") or {}
@@ -1667,7 +1671,7 @@ class Jobs:
                 return self._enqueue(job)
             if action == "retry" and status == "failed":
                 if stage == "script" and self.model_provider:
-                    model = self.model_provider.resolve_choice(None, job.get("reasoningEffort", "high"))
+                    model = self.script_provider().resolve_choice(None, job.get("reasoningEffort", "high"))
                     job.update(modelId=model["id"], modelBaseUrl=model["baseUrl"], modelApi=model["api"])
                 if stage == "storyboard" and not job.get("recordingOperation"):
                     self._choose_storyboard_model(job)
@@ -1724,7 +1728,7 @@ class Jobs:
 
     def _draw_remaining(self, job_id, targets, draw, report):
         """Keep a bounded set of independent shots in flight."""
-        workers = self.read(job_id).get("shotConcurrency", DEFAULT_SHOT_CONCURRENCY)
+        workers = min(self.read(job_id).get("shotConcurrency", DEFAULT_SHOT_CONCURRENCY), MAX_SHOT_CONCURRENCY)
         waiting = iter(targets)
         errors = {}
         active = {}
@@ -1812,7 +1816,7 @@ class Jobs:
                 if scene.get(visual_field) or scene["shotType"] == "evidence":
                     item["preview"] = save_preview(index, scene)
             report(job, batch)
-            workers = batch["concurrency"]
+            workers = min(batch["concurrency"], MAX_SHOT_CONCURRENCY)
 
         def produce(index, request, cause):
             with usage.track("镜头制作", shot=index + 1, cause=cause), usage.scope(shot=index + 1):
@@ -2333,7 +2337,7 @@ class Jobs:
                 if job.get("fastStoryboard"):
                     config["fastStoryboard"] = True
                 return config
-            return self.model_provider.runtime_config(job.get("modelId"), job.get("reasoningEffort", "high"),
+            return self.script_provider().runtime_config(job.get("modelId"), job.get("reasoningEffort", "high"),
                                                       job.get("modelBaseUrl"), job.get("modelApi"))
 
         def advance(stage, **changes):
@@ -2352,7 +2356,7 @@ class Jobs:
                 if job["status"] != "queued":
                     return
                 if self.model_provider and job["stage"] == "script" and not job.get("modelId"):
-                    model = self.model_provider.resolve_choice(None, job.get("reasoningEffort", "high"))
+                    model = self.script_provider().resolve_choice(None, job.get("reasoningEffort", "high"))
                     job.update(modelId=model["id"], reasoningEffort=model["effort"],
                                modelBaseUrl=model["baseUrl"], modelApi=model["api"])
                 if (job["stage"] == "storyboard" and not job.get("storyboardModelId")

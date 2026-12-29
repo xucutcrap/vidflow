@@ -625,7 +625,36 @@ class DouyinLibrary:
         self.futures = {}
         self.analysis_futures = {}
         self.refining_items = set()
+        self.skill_library = None
+        self.skill_errors = {}
         self._recover_interrupted()
+
+    def bind_skills(self, library):
+        """Backfill usable analyses locally, respecting explicitly deleted Skills."""
+        with self.lock:
+            self.skill_library = library
+            for path in self.items_root.glob("*/analysis.json"):
+                item_id = path.parent.name
+                if not path.with_name("state.json").is_file() or library.reference_ids.get(item_id, "") is None:
+                    continue
+                self._sync_skill(item_id, self._read_analysis_raw(item_id))
+
+    def _sync_skill(self, item_id, blueprint):
+        if not self.skill_library or not blueprint or not compact_profile_summary(item_id, blueprint)["usable"]:
+            return
+        try:
+            keys = blueprint["telemetry"]["keyframes"]
+            frames = []
+            for index in sorted({round(i * (len(keys) - 1) / 4) for i in range(5)}):
+                try:
+                    frames.append(self.keyframe_path(item_id, keys[index].get("filename")))
+                except FileNotFoundError:
+                    continue
+            self.skill_library.sync_reference(item_id, blueprint, frames)
+            self.skill_errors.pop(item_id, None)
+        except Exception as error:
+            # The paid analysis is already saved. Do not make a local write failure require a new analysis.
+            self.skill_errors[item_id] = str(error) or "无法写入风格库"
 
     def _recover_interrupted(self):
         for folder in self.items_root.iterdir():
@@ -646,7 +675,7 @@ class DouyinLibrary:
             if item.get("analysisStatus") in ("queued", "running"):
                 item["analysisStatus"] = "failed"
                 item["analysisStageText"] = "服务重启中断"
-                item["analysisError"] = "工作台上次退出时拆解未完成，点击“深度拆解”即可重新分析。"
+                item["analysisError"] = "工作台上次退出时拆解未完成，可在参考片库重新拆解。"
                 changed = True
             if changed:
                 self._save_item(item)
@@ -724,6 +753,7 @@ class DouyinLibrary:
             pending.replace(path)
         finally:
             pending.unlink(missing_ok=True)
+        self._sync_skill(item_id, blueprint)
         return blueprint
 
     def _public_analysis(self, item_id, blueprint):
@@ -775,6 +805,8 @@ class DouyinLibrary:
             "analysisStageText": item.get("analysisStageText") or ("已生成参考片风格" if has_analysis else ""),
             "analysisError": item.get("analysisError"),
             "hasAnalysis": has_analysis,
+            "skillId": self.skill_library.reference_ids.get(item["id"]) if self.skill_library else None,
+            "skillError": self.skill_errors.get(item["id"]),
             "styleSummary": compact_profile_summary(item["id"], analysis) if analysis else None,
         }
 
@@ -1055,7 +1087,7 @@ class DouyinLibrary:
             self.item_folder(item_id)
             blueprint = self._read_analysis_raw(item_id)
             if not blueprint:
-                raise DouyinError("该参考视频尚未完成深度拆解，请先在参考片库中点击「拆解参考片」。")
+                raise DouyinError("该参考视频尚未完成深度拆解，请先在参考片库中点击「拆解并生成 Skill」。")
             return {
                 **blueprint,
                 "referenceId": item_id,

@@ -1,7 +1,7 @@
 import {UsageLink, duration} from './usage';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Modal, Select} from 'antd';
-import {Icon, ModelSettingsLink, ReferenceSkeleton, SkeletonLines, selectClassNames, useMinSkeleton} from './ui';
+import {Icon, ReferenceSkeleton, SkeletonLines, selectClassNames, useMinSkeleton} from './ui';
 import {poll} from './api';
 import {NarrationRewrite, rewriteKey} from './narration-rewrite';
 import {drawingLabels} from './reference-evidence.mjs';
@@ -9,6 +9,14 @@ import {drawingLabels} from './reference-evidence.mjs';
 const DOUYIN_URL_RE = /https?:\/\/(?:v\.douyin\.com|(?:www\.|m\.)?douyin\.com|(?:www\.)?iesdouyin\.com)\/[^\s<>'"`（）()【】[\]，。！？、；：]+/i;
 const ACTIVE_DOWNLOAD_STATUSES = new Set(['queued', 'resolving', 'extracting', 'downloading']);
 const ACTIVE_ANALYSIS_STATUSES = new Set(['queued', 'running']);
+
+function ReferenceCover({src}) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return <span className="sk-art" aria-hidden="true"><Icon name="camera" size={21}/></span>;
+  }
+  return <img className="sk-art" src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)}/>;
+}
 
 function ReferenceMetrics({telemetry}) {
   if (!telemetry) return null;
@@ -246,7 +254,7 @@ function statusMeta(item) {
       }
       if (item.analysisStatus === 'failed') return {label: '拆解失败', tone: 'failed'};
       return item.hasAnalysis
-        ? item.styleSummary?.usable ? {label: '可使用', tone: 'done'} : {label: '需重新拆解', tone: 'review'}
+        ? item.styleSummary?.usable ? null : {label: '需重新拆解', tone: 'review'}
         : {label: '已下载', tone: 'paused'};
     case 'cancelled':
       return {label: '已取消', tone: 'paused'};
@@ -260,7 +268,7 @@ function statusMeta(item) {
 export function DouyinDownloader({
   request,
   onActiveCountChange,
-  onUseReference,
+  onOpenSkill,
   onCreated,
   onProfilesChanged,
   modelProvider,
@@ -560,7 +568,7 @@ export function DouyinDownloader({
     : isAnalyzing && !analysis ? `reference-analysis:${selectedItem.id}` : undefined;
 
   return <section className="wb-workspace wb-page wb-ref-workspace" aria-labelledby="douyin-tool-title" data-tutorial-wait={tutorialWait}>
-      <h2 id="douyin-tool-title" className="sr-only">参考片库</h2>
+      <h2 id="douyin-tool-title" className="sr-only">参考视频</h2>
       {showLibrarySkeleton && !formError ? (
         <ReferenceSkeleton/>
       ) : <>
@@ -658,9 +666,10 @@ export function DouyinDownloader({
                 tabIndex={0}
                 onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(item.id); } }}
               >
+                <ReferenceCover key={item.coverUrl} src={item.coverUrl}/>
                 <div className="wb-dy-row-copy">
                   <div className="wb-dy-row-top">
-                    <span className={`wb-dy-badge tone-${meta.tone}`}>{meta.label}</span>
+                    {meta && <span className={`wb-dy-badge tone-${meta.tone}`}>{meta.label}</span>}
                     <span className="wb-mono wb-muted">
                       {item.duration ? formatDuration(item.duration) : ''}
                       {item.width && item.height ? ` · ${item.width}×${item.height}` : ''}
@@ -756,47 +765,46 @@ export function DouyinDownloader({
                 </div>
               </div>
               <div className="wb-dy-detail-actions">
-                {selectedItem.status === 'completed' &&
-                  <ModelSettingsLink label="拆解模型" model={selectedModel} onClick={onOpenSettings}/>}
-                {selectedItem.status === 'completed' && selectedItem.styleSummary?.usable && <button
-                  type="button"
-                  className="primary"
-                  onClick={() => onUseReference?.(selectedItem.id, selectedItem.styleSummary)}
-                >
-                  使用此风格
-                </button>}
-                {selectedItem.hasAnalysis && !selectedItem.styleSummary?.usable &&
-                  <p className="wb-muted-copy">缺少画面拆解。请选用支持图片输入的模型重新拆解。</p>}
-                {selectedItem.status === 'completed' && <button
-                  type="button"
-                  className={selectedItem.hasAnalysis ? 'secondary' : 'primary'}
-                  disabled={isAnalyzing || analyzingTrigger || !selectedModel || savingEdit}
-                  onClick={() => handleAnalyze(selectedItem.id)}
-                >
-                  {isAnalyzing ? `拆解中 ${Math.round(selectedItem.analysisProgress || 0)}%…`
-                    : selectedItem.hasAnalysis ? '重新拆解' : '拆解参考片'}
-                </button>}
                 {selectedItem.videoUrl && <a
-                  className="secondary wb-dy-action-link"
+                  className="secondary wb-btn-sm wb-dy-action-link"
                   href={`${selectedItem.videoUrl}?download=1`}
                   download={selectedItem.downloadFilename}
                 >
                   保存 MP4
                 </a>}
-                {selectedItem.filePath && <button type="button" className="secondary" onClick={() => handleCopyPath(selectedItem)}>
+                {selectedItem.filePath && <button type="button" className="secondary wb-btn-sm" onClick={() => handleCopyPath(selectedItem)}>
                   {copiedPathId === selectedItem.id ? '已复制' : '复制路径'}
                 </button>}
-                <button type="button" className="secondary wb-dy-delete-btn" disabled={isDownloading || isAnalyzing} onClick={() => {setDeleteError(''); setDeleteTarget(selectedItem);}}>
+                <button type="button" className="secondary wb-btn-sm wb-dy-delete-btn" disabled={isDownloading || isAnalyzing} onClick={() => {setDeleteError(''); setDeleteTarget(selectedItem);}}>
                   删除
                 </button>
               </div>
+              {selectedItem.status === 'completed' && !isAnalyzing && (
+                <div className="wb-ref-analysis-controls">
+                  <button type="button" className="wb-ref-model" aria-haspopup="dialog"
+                    title={selectedModel ? `拆解模型 · ${selectedModel}，点击更换` : '设置拆解模型'}
+                    onClick={onOpenSettings}>
+                    <Icon name="sliders" size={15}/>
+                    <span>{selectedModel ? '拆解模型' : '设置拆解模型'}</span>
+                    {selectedModel && <strong>{selectedModel}</strong>}
+                  </button>
+                  {selectedModel && <button
+                    type="button"
+                    className={selectedItem.styleSummary?.usable ? 'secondary wb-btn-sm' : 'primary wb-btn-sm'}
+                    disabled={analyzingTrigger || !!editingDraft || savingEdit || refining}
+                    onClick={() => handleAnalyze(selectedItem.id)}
+                  >
+                    {analyzingTrigger ? '正在提交…' : selectedItem.hasAnalysis ? '重新拆解' : '拆解并生成 Skill'}
+                  </button>}
+                </div>
+              )}
             </div>
 
             {/* Deep Deconstruction & Style Replication Blueprint Panel */}
             {selectedItem.status === 'completed' && <div className="wb-ref-studio">
               {isAnalyzing ? <div className="wb-ref-progress-card">
                 <div className="wb-ref-progress-head">
-                  <strong>正在分析画面和口播…</strong>
+                  <strong>正在拆解参考片并生成 Skill…</strong>
                   <span className="wb-mono">{Math.round(selectedItem.analysisProgress || 10)}%</span>
                 </div>
                 <div className="wb-dy-progress-track">
@@ -815,15 +823,31 @@ export function DouyinDownloader({
                 <div className="wb-ref-bp-head">
                   <div className="wb-ref-bp-head-copy">
                     <span className="wb-ref-kicker">
-                      {['参考片风格', analysis.analysisMode === 'multimodal' ? '关键帧分析' : '节奏与配色分析', analysis.modelUsed].filter(Boolean).join(' · ')}
+                      拆解结果 · {analysis.analysisMode === 'multimodal' ? '关键帧分析' : '节奏与配色分析'}
+                      {analysis.modelUsed && analysis.modelUsed !== selectedModel && ` · 本次使用 ${analysis.modelUsed}`}
                     </span>
                     <h4>{analysis.identity?.name}</h4>
                     <p className="wb-ref-tagline">{analysis.identity?.tagline}</p>
                   </div>
-                  {polishNotice && !editingDraft && !refineOpen && (
-                    <span className="wb-save-ok wb-ref-polish-ok" role="status">{polishNotice}</span>
-                  )}
+                  {selectedItem.skillId && <button
+                    type="button"
+                    className="secondary wb-btn-sm"
+                    disabled={analyzingTrigger || !!editingDraft || savingEdit || refining}
+                    onClick={() => onOpenSkill(selectedItem.skillId)}
+                  >
+                    <Icon name="layers" size={15}/>
+                    查看风格 Skill
+                  </button>}
                 </div>
+                {selectedItem.skillError && <p className="inline-error" role="alert">
+                  拆解结果已保存，风格 Skill 未同步。{selectedItem.skillError}
+                </p>}
+                {!selectedItem.styleSummary?.usable && (
+                  <p className="wb-muted-copy">缺少画面拆解。请选用支持图片输入的模型重新拆解。</p>
+                )}
+                {polishNotice && !editingDraft && !refineOpen && (
+                  <span className="wb-save-ok" role="status">{polishNotice}</span>
+                )}
 
                 <div className="wb-ref-tabs-bar">
                   <div className="wb-ref-tabs" role="tablist" aria-label="拆解维度">
@@ -1477,9 +1501,9 @@ export function DouyinDownloader({
                 </div>)}
               </div> : <div className="wb-ref-cta-box">
                 <div>
-                  <strong>拆解参考片风格</strong>
+                  <strong>拆解画面、剪辑节奏和口播</strong>
                   <p className="wb-muted-copy">
-                    关键帧和连续画面将发送至拆解模型。使用云端转写时，音频也会发送至转写服务，可能产生费用。
+                    拆解完成后自动生成可编辑的风格 Skill，试片确认后即可上架。关键帧和连续画面将发送至拆解模型。使用云端转写时，音频也会发送至转写服务，可能产生费用。
                   </p>
                 </div>
 
@@ -1497,7 +1521,7 @@ export function DouyinDownloader({
         okButtonProps={{danger: true}} confirmLoading={deleting} onOk={handleDelete}
         cancelButtonProps={{disabled: deleting}} closable={!deleting} keyboard={!deleting}
         onCancel={() => { if (!deleting) setDeleteTarget(null); }}>
-        <p>确定删除「{deleteTarget?.title || '这条参考片'}」吗？本机视频、拆解结果、改写草稿与账单记录将一并彻底清除，此操作无法撤销。</p>
+        <p>确定删除「{deleteTarget?.title || '这条参考片'}」吗？本机视频、拆解结果、改写草稿与账单记录将一并彻底清除，此操作无法撤销。{deleteTarget?.skillId && '“制作风格”中已生成的 Skill 和参考帧将保留。'}</p>
         {deleteError && <p role="alert" className="inline-error">{deleteError}</p>}
       </Modal>
   </section>;

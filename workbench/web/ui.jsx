@@ -16,6 +16,18 @@ export function ModelSettingsLink({label, model, onClick}) {
 }
 
 const paths = {
+  volume: <path d="M3 9h4l5-4v14l-5-4H3ZM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>,
+  muted: <path d="M3 9h4l5-4v14l-5-4H3Zm13 1 5 5m0-5-5 5"/>,
+  maximize: <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>,
+  minimize: <path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/>,
+  plus: <path d="M12 5v14M5 12h14"/>,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.4"/>,
+  upload: <path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/>,
+  download: <path d="M12 4v11m-5-5 5 5 5-5M4 16v4h16v-4"/>,
+  chevron: <path d="m6 9 6 6 6-6"/>,
+  layers: <path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5"/>,
+  undo: <path d="m9 6-5 5 5 5m-5-5h10a6 6 0 0 1 0 12" transform="translate(0 -3)"/>,
+  redo: <path d="m9 6-5 5 5 5m-5-5h10a6 6 0 0 1 0 12" transform="translate(24 -3) scale(-1 1)"/>,
   arrowDown: <path d="M12 4v15m-6-6 6 6 6-6"/>,
   external: <path d="M13 5h6v6m0-6-9 9M19 13v6H5V5h6"/>,
   rewrite: <><path d="m14.5 5.5 4 4M4 20l4.5-1L20 7.5a2.83 2.83 0 0 0-4-4L4.5 15 4 20ZM13 20h7"/></>,
@@ -237,7 +249,7 @@ export function WorkspaceSkeleton({label = '正在加载工作区…'}) {
 
 export function HistorySkeleton({rows = 8}) {
   return <div className="wb-skel-stage wb-skel-history-wrap" role="status" aria-busy="true">
-    <span className="sr-only">正在读取任务历史…</span>
+    <span className="sr-only">正在读取项目列表…</span>
     <div className="wb-skel-card wb-skel-history-card">
       <div className="wb-skel-history-bar">
         <div style={{display: 'flex', gap: 8}}>
@@ -412,7 +424,7 @@ export function UsageSkeleton({rows = 8, onlyRows = false, compact = false, full
   }
 
   return <div className="wb-skel-stage wb-skel-usage-stack" role="status" aria-busy="true">
-    <span className="sr-only">正在读取用量与耗时…</span>
+    <span className="sr-only">正在读取用量统计…</span>
     {fullPage && (
       <div className="wb-skel-card" style={{display: 'inline-flex', alignSelf: 'flex-start', gap: 6, padding: 4, borderRadius: 8}}>
         {[56, 68, 56, 76, 64].map((w, i) => (

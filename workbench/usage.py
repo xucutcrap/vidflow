@@ -155,7 +155,7 @@ def aggregate(rows, stamp):
     stages = sorted({r["stage"] for r in rows if r.get("stage")})
     last_time = max((r.get("end") or r["start"] for r in rows), default=None)
     return {**money(rows), "calls": len(calls),
-            "tokenCalls": sum(any(k in (r.get("units") or {}) for k in ("input", "output", "cacheRead", "cacheWrite")) for r in calls),
+            "tokenCalls": sum(any(k in (r.get("units") or {}) for k in ("input", "output", "cacheRead", "cacheWrite", "totalTokens")) for r in calls),
             "failedCalls": sum(r.get("status") == "failed" for r in calls),
             "units": {k: int(v) if v == int(v) else round(v, 2) for k, v in units.items()},
             "modelList": models, "stageList": stages, "lastTime": last_time,
@@ -468,13 +468,15 @@ class Ledger:
         return dict(count=len(times), priced=priced_count, amounts=money(priced), minutes=minutes,
                     elapsed=round(sum(times) / len(times)) if times else None)
 
-    def report(self, owner=None, category=None, start=0, end=2**63-1, offset=0, limit=100, filters=None):
+    def report(self, owner=None, category=None, start=0, end=2**63-1, offset=0, limit=100, filters=None, extra_rows=()):
         where = "start>=? AND start<?"
         params = [start, end]
         if owner:
             where += " AND owner=? AND category=?"
             params.extend((owner, category))
         rows = self.rows(where, params)
+        rows.extend(row for row in extra_rows if start <= row["start"] < end)
+        rows.sort(key=lambda row: row["start"])
         if not owner:
             for r in rows:
                 if r.get("end", 0) >= end:

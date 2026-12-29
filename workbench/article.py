@@ -2,12 +2,11 @@
 import http.client
 import ipaddress
 import json
-import re
 import socket
 from urllib.parse import quote, urljoin, urlsplit
 from urllib.request import getproxies
 
-from .contracts import article_url
+from .contracts import article_url, x_post_parts
 from .tls import tls_context
 
 MAX_HTML = 3_000_000
@@ -86,10 +85,9 @@ def fetch_article(url, extract):
     url = article_url(url)
     parsed = urlsplit(url)
     host = parsed.hostname.lower().removeprefix('www.')
-    match = re.fullmatch(r'/([A-Za-z0-9_]{1,15})/status/(\d+)/?', parsed.path)
-    is_x_post = host in ('x.com', 'twitter.com', 'mobile.twitter.com') and bool(match)
-    if is_x_post:
-        username, status_id = match.groups()
+    post = x_post_parts(url)
+    if post:
+        username, status_id = post
         try:
             _, raw, _ = fetch_resource(f'https://api.fxtwitter.com/{username}/status/{status_id}', ('application/json',))
             payload = json.loads(raw)
@@ -122,7 +120,7 @@ def fetch_article(url, extract):
     text = data.get('text', '').strip()
     if 'log in or sign up for x' in text.lower():
         raise ValueError('读取到登录页面，没有获取到文章正文。')
-    if not text or (not is_x_post and len(text) < 160):
+    if not text or (not post and len(text) < 160):
         raise ValueError('没有读取到足够的文章正文。')
     if len(text) > MAX_TEXT:
         raise ValueError(f'文章正文超过 {MAX_TEXT} 字，请缩短后重试。')

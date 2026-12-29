@@ -113,7 +113,7 @@ def noise_floor(original, stopped, process_changed):
     return max(-70, min(ceiling, quiet, speech - 20))
 
 
-def enhance_voice(original, narration, samples, stopped, process_changed):
+def enhance_voice(original, narration, samples, stopped, process_changed, *, gentle=False):
     """Clean the aligned 48 kHz track, then set one gain for the entire take."""
     def process(source, filters, codec, output):
         return run_local(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-y", "-i", str(source),
@@ -123,13 +123,29 @@ def enhance_voice(original, narration, samples, stopped, process_changed):
     # afftdn delays audio by two 12.5 ms hops. Flush its tail before trimming
     # the delay so the last syllable and the original word times survive.
     floor = noise_floor(original, stopped, process_changed)
-    filters = (
-        "aformat=sample_fmts=fltp,highpass=f=75,"
-        f"apad=pad_len=1200,afftdn=nr=12:nf={floor:.2f}:gs=5,"
+    # Quiet, already mastered uploads need neither a second noise gate nor
+    # a presence boost. Tame short bursts of sibilance without muting consonants.
+    denoise = (
+        f"apad=pad_len=1200,afftdn=nr={7 if gentle else 12}:nf={floor:.2f}:gs=5,"
         "atrim=start_sample=1200,asetpts=PTS-STARTPTS,"
-        "equalizer=f=280:t=q:w=1:g=-1.5,equalizer=f=3300:t=q:w=0.9:g=2,"
-        "highshelf=f=9000:g=1,"
-        "acompressor=threshold=0.125:ratio=2:attack=12:release=140,"
+    )
+    if gentle:
+        if floor <= -58:
+            denoise = ""
+        tone = (
+            "highshelf=f=9000:g=-4,"
+            "adynamicequalizer=mode=cutabove:dfrequency=10500:dqfactor=1:threshold=0.012:"
+            "tfrequency=7800:tqfactor=0.7:tftype=highshelf:attack=3:release=65:ratio=4:range=6,"
+            "acompressor=threshold=0.20:ratio=1.35:attack=15:release=125,"
+        )
+    else:
+        tone = (
+            "equalizer=f=280:t=q:w=1:g=-1.5,equalizer=f=3300:t=q:w=0.9:g=2,"
+            "highshelf=f=9000:g=1,"
+            "acompressor=threshold=0.125:ratio=2:attack=12:release=140,"
+        )
+    filters = (
+        f"aformat=sample_fmts=fltp,highpass=f=75,{denoise}{tone}"
         "ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=-"
     )
     with tempfile.TemporaryDirectory(dir=narration.parent) as directory:
@@ -144,9 +160,8 @@ def enhance_voice(original, narration, samples, stopped, process_changed):
                 f"apad,atrim=end_sample={samples}", "pcm_s16le", narration)
 
 
-def prepare_voice(source, destination, stopped, process_changed):
-    original = destination / "narration-original.wav"
-    invalid = "无法读取口播录音，请重新导出为 MP3、WAV、M4A、AAC 或 FLAC 后上传。"
+def decode_voice(source, original, stopped, process_changed):
+    invalid = "无法读取口播音轨，请检查文件是否包含可播放的声音。"
     run_local(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-y", "-i", str(source),
                "-map", "0:a:0", "-vn", "-ar", "48000", "-ac", "1",
                "-c:a", "pcm_s16le", str(original)], None, stopped, process_changed, invalid)
@@ -154,6 +169,12 @@ def prepare_voice(source, destination, stopped, process_changed):
         samples = sound.getnframes()
     if not samples:
         raise ValueError(invalid)
+    return samples
+
+
+def prepare_voice(source, destination, stopped, process_changed):
+    original = destination / "narration-original.wav"
+    samples = decode_voice(source, original, stopped, process_changed)
     duration = samples / 48000
     enhance_voice(original, destination / "narration.wav", samples, stopped, process_changed)
     return duration

@@ -21,3 +21,5 @@ __pycache__/
 !/tests/render-browser.test.mjs
 !/tests/tutorial-capture.test.mjs
 /docs/
+!/tests/test_skill_workbench.py
+!/tests/test_film_articles.py

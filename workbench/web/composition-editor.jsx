@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Select} from 'antd';
+import {Modal, Select} from 'antd';
 import {Player} from '@remotion/player';
 import {Film} from '../video/film';
 import {request, uploadFile} from './api';
@@ -159,6 +159,7 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
   const [musicPrompt,setMusicPrompt] = useState('');
   const [playhead,setPlayhead] = useState(0);
   const [pending,setPending] = useState(false);
+  const [modal, contextHolder] = Modal.useModal();
   const [dirty,setDirty] = useState(false);
   const [error,setError] = useState('');
   const picker = useRef(null);
@@ -214,8 +215,17 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
       return result.project;
     });
   }
-  function switchPanel(id, target) {
-    if (dirty && !window.confirm('片段尚未保存，放弃修改？')) return;
+  async function switchPanel(id, target) {
+    if (dirty) {
+      const discard = await modal.confirm({
+        title: '放弃片段修改？',
+        content: '切换后，当前片段未保存的修改将丢失。',
+        okText: '放弃修改',
+        okButtonProps: {danger: true},
+        cancelText: '继续编辑',
+      });
+      if (!discard) return;
+    }
     setPanel(id);
     if (id === 'music') setSelected(target);
     if (id === 'visual') setShot(target || 0);
@@ -223,6 +233,7 @@ export default function CompositionEditor({job, onChange, onSettings, styleOptio
   const action = edit => edit.op === 'clip.update' ? '修改片段' : edit.op === 'clip.add' ? '插入片段' :
     edit.op === 'clip.remove' ? '移除片段' : edit.op === 'duck' ? '调整人声避让' : '调整切点';
   return <section className="wb-workspace mix-studio" aria-label="视频编辑">
+    {contextHolder}
     <div className="mix-toolbar">
       <div className="vf-line"><strong>{job.sourceType==='idea'?'Vibe Motion':'视频配乐'}</strong>
         <small>{comp.direction?.name && comp.direction.name+' · '}v{job.revision}{frames ? '　'+seconds(frames)+' 秒' : ''}</small>

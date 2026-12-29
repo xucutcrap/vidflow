@@ -1,7 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {Modal} from 'antd';
 import {Icon, ModelSettingsLink} from './ui';
-import {referenceSelection} from './reference-evidence.mjs';
 
 export const rewriteKey = id => 'video-factory.rewrite.' + id;
 const pending = new Map();
@@ -126,10 +125,7 @@ export function NarrationRewrite({analysis, request, modelId, onOpenSettings, on
     setCreating(true);
     setCreateError('');
     try {
-      const job = await request('/api/jobs', {
-        ...referenceSelection(id, analysis), productionMode: production, referenceRewrite: {transcriptId, texts: selectedTexts},
-      });
-      onCreated(job);
+      onCreated({narration,production});
     } catch (err) { setCreateError(err.message); }
     finally { setCreating(false); }
   }
@@ -223,14 +219,14 @@ export function NarrationRewrite({analysis, request, modelId, onOpenSettings, on
       </div>
       {(production ? createError : error) && <p role="alert" className="inline-error">{production ? createError : error}</p>}
       {production ? <div className="wb-rewrite-footer">
-        <span>{retained.length ? `沿用参考片风格，使用 ${retained.length} 段口播` : '创建空白口播稿，进入项目后可补写'}</span>
+        <span>{retained.length ? `下一步选择已上架 Skill，使用 ${retained.length} 段口播` : '创建空白口播稿，进入项目后可补写'}</span>
         <div className="source-type" role="group" aria-label="口播方式">
-          {[['ai_voice', 'AI 配音'], ['live_host', '真人口播']].map(([value, label]) =>
+          {[['ai_voice', '讲稿配音'], ['live_host', '真人口播']].map(([value, label]) =>
             <button type="button" key={value} disabled={creating} aria-pressed={production === value}
               onClick={() => setProduction(value)}>{label}</button>)}
         </div>
         <button type="button" className="secondary" disabled={creating} onClick={close}>返回</button>
-        <button type="button" className="primary" disabled={creating} onClick={create}>{creating ? '创建中…' : '创建项目'}</button>
+        <button type="button" className="primary" disabled={creating} onClick={create}>{creating ? '准备中…' : '选择制作风格'}</button>
       </div> : <div className="wb-rewrite-footer">
         <button type="button" className="wb-ghost-btn" onClick={() => {
           const video = videoRef.current;

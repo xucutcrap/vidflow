@@ -6,7 +6,7 @@ function Excerpt({label, parts: [left, focus, right]}) {
   return <p><span>{label}</span><span>{left}<mark>{focus || (label === '原稿' ? '无此字' : '缺字')}</mark>{right}</span></p>;
 }
 
-function Difference({change, index, decision, update, play, disabled, result}) {
+function Difference({change, index, decision, update, play, disabled, result, formatTime}) {
   const {before, after, replacement, segment, start} = change;
   const {mode, value} = decision;
   const ignored = mode === 'ignored';
@@ -17,7 +17,7 @@ function Difference({change, index, decision, update, play, disabled, result}) {
       <strong>第 {segment + 1} 段</strong>
       <span>{status}</span>
       <button type="button" className="wb-transcript-play" onClick={() => play(segment)}>
-        试听整句 · {start / 1000}s
+        试听整句 · {formatTime ? formatTime(start) : start / 1000 + 's'}
       </button>
     </div>
     <Excerpt label="口播" parts={before}/>
@@ -54,7 +54,7 @@ const signature = segments => JSON.stringify(segments.map(s => [
   s.start, s.end, s.words?.map(w => [w.id, w.text, w.begin_time, w.end_time]) ?? s.text.trim(),
 ]));
 
-export function TranscriptCorrection({segments, onSave, storageKey, locked, play, pause, initialScript = ''}) {
+export function TranscriptCorrection({segments, onSave, storageKey, locked, play, pause, initialScript = '', formatTime}) {
   const key = 'video-factory.proof.' + storageKey;
   const [saved, setSaved] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
@@ -168,7 +168,7 @@ export function TranscriptCorrection({segments, onSave, storageKey, locked, play
             {filter === 'pending' ? '全部处理完了，可以保存校对。' : '这里暂时没有差异。'}
           </p>}
           {changes.map((change, i) => !visible[i] ? null :
-            <Difference key={i} change={change} index={i} decision={decisions[i]} play={play} disabled={disabled}
+            <Difference key={i} change={change} index={i} decision={decisions[i]} play={play} disabled={disabled} formatTime={formatTime}
               result={result.segments && (result.segments.slice(change.segment, change.lastSegment + 1)
                 .map(row => row.words?.map(word => word.text).join('') ?? row.text).join(' / ') || '整段留空')}
               update={decision => {

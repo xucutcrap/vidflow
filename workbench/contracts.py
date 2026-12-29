@@ -34,10 +34,19 @@ def article_url(value):
     return parts._replace(fragment="").geturl()
 
 
+def x_post_parts(url):
+    parts = urlsplit(url)
+    host = parts.hostname.lower().removeprefix('www.').removeprefix('mobile.')
+    if host in ('x.com', 'twitter.com'):
+        match = re.fullmatch(r'/([A-Za-z0-9_]{1,15}|i/web)/status/(\d+)(?:/(?:photo|video)/\d+)?/?', parts.path)
+        if match:
+            return match[1].split('/')[0], match[2]
+    return None
+
+
 def x_post_url(value):
     url = article_url(value)
-    parts = urlsplit(url)
-    if parts.hostname.lower().removeprefix('www.') not in ('x.com', 'twitter.com', 'mobile.twitter.com') or not re.fullmatch(r'/[A-Za-z0-9_]{1,15}/status/\d+/?', parts.path):
+    if not x_post_parts(url):
         raise ValueError("请输入公开的 X 帖子链接，例如 https://x.com/用户名/status/123。")
     return url
 

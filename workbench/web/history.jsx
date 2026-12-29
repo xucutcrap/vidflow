@@ -47,10 +47,10 @@ function HistoryArt() {
 
 function Cover({job, live}) {
   const [unavailable, setUnavailable] = useState(false);
-  const showCover = job.status === 'completed' && job.productionMode !== 'composition' && !unavailable;
+  const showCover = job.status === 'completed' && (job.film || job.productionMode !== 'composition') && !unavailable;
   return <span className={`wb-history-cover${live ? ' is-live' : ''}`} aria-hidden="true">
     {showCover
-      ? <img src={`/api/jobs/${job.id}/cover.jpg?v=${job.version}`} loading="lazy" decoding="async"
+      ? <img src={`/api/${job.film ? 'films' : 'jobs'}/${job.id}/cover.jpg?v=${job.version}`} loading="lazy" decoding="async"
           alt="" onError={() => setUnavailable(true)}/>
       : <span className="wb-history-cover-placeholder">
           <Icon name={live ? 'camera' : 'waveform'} size={19}/>
@@ -63,20 +63,20 @@ function HistoryRow({job, selected, onSelect, onTaskAction, onDelete, busy}) {
   const {detail, stageLabel, tone} = describeJobState(job);
   const live = job.productionMode === 'live_host';
   const active = status === 'running' || status === 'queued';
-  const resume = resumeLabel(job);
+  const resume = !job.film && resumeLabel(job);
   const composition = job.productionMode === 'composition';
-  const openLabel = composition ? '继续编辑' : status === 'completed' ? '查看成片' : status === 'review' ? '去审核' : '查看项目';
+  const openLabel = composition && !job.film ? '继续编辑' : status === 'completed' ? '查看成片' : status === 'review' ? '去审核' : '查看项目';
   let host;
   try { host = job.url && new URL(job.url).hostname; } catch { /* Older sources may have no public URL. */ }
   const title = job.draft?.title || job.sourceTitle || host || '未命名项目';
-  const modeLabel = composition ? (job.sourceType === 'idea' ? '创意动画' : '视频配乐')
+  const modeLabel = job.film ? `Skill · v${job.number}` : composition ? (job.sourceType === 'idea' ? '创意动画' : '视频配乐')
     : ['article','script'].includes(job.stage) ? '口播稿'
     : live ? '真人口播' : job.productionMode === 'uploaded_voice' ? '口播音频' : 'AI 配音';
   const progress = active && typeof job.progress === 'number' ? Math.max(0, Math.min(100, job.progress)) : null;
   const note = status === 'review'
-    ? detail
+    ? job.filmStage || detail
     : active
-      ? (job.pauseRequested ? '正在暂停' : [stageLabel, progress !== null && `${progress}%`].filter(Boolean).join(' · '))
+      ? (job.pauseRequested ? '正在暂停' : [job.filmStage || stageLabel, progress !== null && `${progress}%`].filter(Boolean).join(' · '))
       : status === 'completed' ? '' : stageLabel;
   const date = createdAt ? new Date(createdAt) : null;
   const validDate = date && Number.isFinite(date.getTime());
@@ -111,7 +111,7 @@ function HistoryRow({job, selected, onSelect, onTaskAction, onDelete, busy}) {
 
     <div className="wb-history-status">
       <div className="wb-history-status-top">
-        <span className={`wb-history-state tone-${tone}`}>{composition && status === 'review' ? '草稿' : statuses[status] || stageLabel}</span>
+        <span className={`wb-history-state tone-${tone}`}>{composition && !job.film && status === 'review' ? '草稿' : statuses[status] || stageLabel}</span>
       </div>
       {note && <span className="wb-history-note" title={note}>{note}</span>}
       {progress !== null && (
@@ -146,9 +146,13 @@ function HistoryRow({job, selected, onSelect, onTaskAction, onDelete, busy}) {
           {resume}
         </button>
       ) : (
-        <span className={`wb-history-open${status === 'review' ? ' is-primary-hint' : ''}`}>
+        <button
+          type="button"
+          className={`wb-history-open${status === 'review' ? ' is-primary-hint' : ''}`}
+          onClick={() => onSelect(job.id)}
+        >
           {openLabel}
-        </span>
+        </button>
       )}
       <UsageLink item={job}>用量</UsageLink>
       {active && composition ? null : active ? (
@@ -197,6 +201,7 @@ export function HistoryView({jobs, listState, selectedId, onSelect, onNewVideo, 
     [
       job.draft?.title,
       job.sourceTitle,
+      job.film ? `Skill · v${job.number}` : undefined,
       job.url,
       job.referenceProfile?.name,
       statuses[job.status],
@@ -206,13 +211,13 @@ export function HistoryView({jobs, listState, selectedId, onSelect, onNewVideo, 
   ), [groups, filter, q]);
 
   if (showSkeleton && listState !== 'offline') {
-    return <section className="wb-workspace wb-page" aria-label="任务历史">
+    return <section className="wb-workspace wb-page" aria-label="项目管理">
       <HistorySkeleton/>
     </section>;
   }
 
   if (!jobs.length) {
-    return <section className="wb-workspace wb-page wb-history-workspace is-empty" aria-label="任务历史">
+    return <section className="wb-workspace wb-page wb-history-workspace is-empty" aria-label="项目管理">
       {listState === 'ready' ? (
         <div className="wb-history-empty is-first-project">
           <div className="wb-history-empty-copy">
@@ -222,12 +227,12 @@ export function HistoryView({jobs, listState, selectedId, onSelect, onNewVideo, 
           <HistoryArt/>
         </div>
       ) : (
-        <p role="status" className="wb-muted-copy">暂时无法读取任务历史</p>
+        <p role="status" className="wb-muted-copy">暂时无法读取项目列表</p>
       )}
     </section>;
   }
 
-  return <section className="wb-workspace wb-page wb-history-workspace" aria-label="任务历史">
+  return <section className="wb-workspace wb-page wb-history-workspace" aria-label="项目管理">
     <div className="wb-history-panel">
       <div className="wb-history-toolbar">
         <div className="wb-history-filters" role="group" aria-label="按状态筛选">

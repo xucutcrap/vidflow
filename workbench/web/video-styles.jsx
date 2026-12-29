@@ -214,7 +214,7 @@ function StyleBrowser({active, selectedId, profiles, profilesLoading, profileErr
         {results.map(item => <PresetChoice key={item.id} {...{item, active, disabled}} choose={apply}/>)}
       </div>) : !failed && <div className="vf-browser-empty" role="status">
         {loading ? <Spin/> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={query ? '没有匹配的' + (references ? '参考片' : '风格') : '暂无可用参考片，请先在参考片库完成视频拆解。'}>
+          description={query ? '没有匹配的' + (references ? '参考片' : '风格') : '暂无可用参考片，请先在“参考视频”中完成拆解。'}>
           {query && <Button onClick={() => setSearch('')}>清空搜索</Button>}
         </Empty>}
       </div>}

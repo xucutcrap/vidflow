@@ -1,0 +1,44 @@
+{
+  "shots": [
+    {
+      "id": "a5be48b7e20a4d75",
+      "start": 0,
+      "samples": 11,
+      "motion": 3.774
+    }
+  ],
+  "quality": "standard",
+  "proof": [
+    {
+      "frame": 15,
+      "pixels": 13258
+    },
+    {
+      "frame": 58,
+      "pixels": 13265
+    },
+    {
+      "frame": 99,
+      "pixels": 13261
+    }
+  ],
+  "editedShot": "a5be48b7e20a4d75",
+  "editedObject": "moon",
+  "loudness": -70.0,
+  "truePeak": null,
+  "reviews": [
+    {
+      "blocking": false,
+      "issues": []
+    }
+  ],
+  "revision": 1,
+  "passed": true,
+  "spec": {
+    "fps": 24,
+    "width": 1080,
+    "height": 1920
+  },
+  "speed": 1.0,
+  "tokens": 0
+}

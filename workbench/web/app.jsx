@@ -5,7 +5,7 @@ import {request, uploadFile} from './api';
 const CompositionEditor = React.lazy(() => import('./composition-editor'));
 import {Icon, SkeletonLines, WorkspaceSkeleton, selectTheme, useMinSkeleton} from './ui';
 import {NewProjectWorkspace} from './new-project';
-import {missingReference, referenceSelection} from './reference-evidence.mjs';
+
 import {HistoryView} from './history';
 import {ModelSettings} from './model-settings';
 import {Review, PastStep} from './stage-router';
@@ -14,11 +14,21 @@ import {useJobs} from './use-jobs';
 import {StageNav} from './workflow';
 import {Delivery} from './delivery';
 import {DouyinDownloader} from './douyin-downloader';
-import {VideoStyleLibrary} from './video-styles';
+import {SkillLibrary, upload} from './skill-library';
+import {SkillEditor} from './skill-editor';
 import {BillContext, BillPage, UsageLink, UsagePage} from './usage';
 import {TutorialRecorder} from './tutorial-recorder';
 import './style.css';
 
+const navigation = {
+  project: {label: '视频创作', icon: 'workspace'},
+  history: {label: '项目管理', icon: 'history'},
+  reference: {label: '参考视频', icon: 'library'},
+  styles: {label: '制作风格', icon: 'palette'},
+  usage: {label: '用量统计', icon: 'usage'},
+};
+
+const defaultArticleSeconds = 15;
 const storageKey = 'video-factory.job.v1';
 const sidebarStorageKey = 'video-factory.sidebar-collapsed.v1';
 const jobStoragePrefixes = [
@@ -37,6 +47,7 @@ function purgeJobLocalStorage(id) {
 
 function parsePathname(pathname) {
   const clean = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (/^\/film\/[a-z0-9_-]+$/i.test(clean)) return {view:clean.slice(1), jobId:null};
   if (clean === '/references') return {view: 'reference'};
   if (clean === '/styles') return {view: 'styles'};
   if (clean === '/history') return {view: 'history'};
@@ -60,6 +71,7 @@ function parsePathname(pathname) {
 
 function buildRoutePath(view, currentJobId, currentBill) {
   if (currentBill) return `/usage/${currentBill.category}/${currentBill.owner}`;
+  if (view.startsWith('film/')) return '/'+view;
   if (view === 'reference') return '/references';
   if (view === 'styles') return '/styles';
   if (view === 'history') return '/history';
@@ -79,7 +91,7 @@ class WorkspaceBoundary extends React.Component {
     return <section className="wb-loading-workspace" role="alert">
       <div className="wb-working-card">
         <h2>工作区加载失败</h2>
-        <p>请检查本机服务后刷新页面。已保存的项目仍可从任务历史打开。</p>
+        <p>请检查本机服务后刷新页面。已保存的项目仍可从“项目管理”打开。</p>
         <button type="button" className="secondary" onClick={() => location.reload()}>刷新页面</button>
       </div>
     </section>;
@@ -128,6 +140,7 @@ function App() {
   const [sourceText, setSourceText] = useState('');
   const [scriptText, setScriptText] = useState('');
   const [scriptBrief, setScriptBrief] = useState('');
+  const [articleSeconds, setArticleSeconds] = useState(defaultArticleSeconds);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [profileError, setProfileError] = useState('');
@@ -143,7 +156,10 @@ function App() {
   const popNavigationRef = useRef(false);
   const bill = bills.at(-1);
   const openBill = target => setBills(stack => [...stack, target]);
-  const navView = bill ? 'usage' : activeView;
+  const filmTitle = activeView.startsWith('film/')
+    ? jobs.find(item => item.film && item.id === activeView.slice(5))?.sourceTitle || '视频制作'
+    : null;
+  const navView = bill ? 'usage' : activeView.startsWith('film/')?'project':activeView;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem(sidebarStorageKey) === '1'; } catch { return false; }
   });
@@ -156,6 +172,9 @@ function App() {
   const [douyinActiveCount, setDouyinActiveCount] = useState(0);
   const [referenceProfiles, setReferenceProfiles] = useState([]);
   const [visual, setVisual] = useState({});
+  const [libraryId, setLibraryId] = useState('');
+  const openFilm = id => navigateView('film/'+id);
+  const openLibrary = id => {setLibraryId(id);navigateView('styles')};
 
   const [moduleProviders, setModuleProviders] = useState({});
   const modelProvider = moduleProviders.script;
@@ -234,7 +253,7 @@ function App() {
   const providerVersion = useRef(0);
   const loadModuleProviders = useCallback(async () => {
     const generation = ++providerVersion.current;
-    const entries = await Promise.all(['script', 'storyboard', 'reference', 'cover', 'voice'].map(async module => {
+    const entries = await Promise.all(['script', 'storyboard', 'transcription', 'reference', 'agent', 'auditor', 'cover', 'voice'].map(async module => {
       const config = await request(['cover', 'voice'].includes(module) ? `/api/${module}-provider` : `/api/model-modules/${module}`);
       return [module, config];
     }));
@@ -338,55 +357,42 @@ function App() {
   useEffect(() => {
     const pending = activeJob?.status === 'review' && activeJob.productionMode !== 'composition';
     const title = activeJob?.draft?.title || activeJob?.sourceTitle;
-    const pageTitle = bill ? '用量详情 · ' + bill.title : activeView === 'usage' ? '用量与耗时' : activeView === 'reference' ? '参考片库' : activeView === 'history' ? '任务历史'
-      : activeView === 'styles' ? '风格库'
+    const pageTitle = bill ? '用量详情 · ' + bill.title
+      : activeView !== 'project' ? filmTitle || navigation[activeView]?.label || '工作台'
       : title ? (pending ? `待审核 · ${title}` : title) : creating ? '新建项目' : '加载项目';
     document.title = `${pageTitle} · VidFlow`;
-  }, [activeJob, activeView, creating, bill]);
+  }, [activeJob, activeView, creating, bill, filmTitle]);
 
   const styleOptions = {profiles:referenceProfiles, profilesLoading, profileError, retryProfiles:loadReferenceProfiles};
+  const deferVoice = entry === 'article' ? visual.mode !== 'auto' : entry === 'script' && visual.mode === 'staged';
   async function createProject(input = {}) {
     if (busy) return;
-    if (!input.jobId && missingReference(visual, referenceProfiles)) {
-      setError('已选参考片暂不可用，请重试加载或重新选择风格。');
-      return;
-    }
     setBusy(true); setTutorialRequest('create'); setError('');
     let next;
     try {
-      if (input.prompt || input.jobId) {
-        next = await request('/api/projects', input.jobId ? input : {...input, ...visual});
-      } else {
-        const recording = entry === 'video';
-        const voice = entry === 'audio';
-        const mode = recording ? 'live_host' : voice ? 'uploaded_voice' : 'ai_voice';
-        const text = entry === 'script' || sourceType === 'text';
-        next = await request('/api/jobs', {
-          sourceType: recording ? 'recording' : voice ? 'audio' : text ? 'text' : 'url', productionMode: mode,
-          useScript: entry === 'script', deferStyle: true, autoRecognize: true,
-          ...visual,
-          scriptBrief: entry === 'article' ? scriptBrief : '',
-          ...(recording || voice ? {} : text ? {text: entry === 'script' ? scriptText : sourceText} : {url}),
-        });
-        if (recording && movie) {
-          next = await uploadFile(`/api/jobs/${next.id}/recording?version=${next.version}`, movie);
-        } else if (voice && audio) {
-          next = await uploadFile(`/api/jobs/${next.id}/voice-upload?version=${next.version}`, audio);
-        }
+      if (!input.jobId) {
+        const kind = entry==='article' && sourceType==='url'?'url':entry;
+        const file = entry==='audio'?audio:entry==='video'?movie:null;
+        const text = entry==='idea'?idea:entry==='script'?scriptText:kind==='url'?url:entry==='article'?sourceText:'';
+        const film = await request('/api/films',{...visual,kind,text,brief:entry==='article'?scriptBrief:'',
+          ...(entry==='idea'?{seconds,ratio,music}:{}),
+          ...(entry==='article' && visual.mode==='auto'?{seconds:articleSeconds}:{}),
+          ...(deferVoice ? {voice: undefined, speed: undefined, voiceEnhanced: undefined} :
+            {voice: ['article', 'script'].includes(entry) ? visual.voice || 'longanyang' : undefined}),
+          media:file?await upload(file):'',
+          ...(file&&visual.subtitle?{srt:await upload(visual.subtitle)}:{}),audioInput:!!file&&!visual.subtitle,subtitle:undefined,model:true,creativeAgent:true});
+        openFilm(film.id);
+        setVisual({});
+        if(entry==='idea'){setIdea('');sessionStorage.removeItem('vidflow.idea')}
+        if(entry==='audio')setAudio(null);
+        if(entry==='video')setMovie(null);
+        if(entry==='script')setScriptText('');
+        if(entry==='article'){setSourceText('');setUrl('');setScriptBrief('');setArticleSeconds(defaultArticleSeconds)}
+        return;
       }
+      next = await request('/api/projects',input);
       selectJob(next.id);
       setJob(next);
-      if (!input.jobId) setVisual({});
-      if (input.prompt) {
-        setSeconds(30); setMusic(false); setRatio('9:16');
-        setIdea(''); sessionStorage.removeItem('vidflow.idea');
-      }
-      if (!input.jobId && !input.prompt) {
-        if (entry === 'script') setScriptText('');
-        if (entry === 'article') {setScriptBrief(''); setUrl(''); setSourceText('');}
-        if (entry === 'video') setMovie(null);
-        if (entry === 'audio') setAudio(null);
-      }
     } catch (err) {
       if (next) { selectJob(next.id); setJob(next); }
       setError(err.message);
@@ -461,7 +467,7 @@ function App() {
     if (!targetJob || busy) return;
     setBusy(true); setError(''); setDeleteError('');
     try {
-      await request(`/api/jobs/${targetJob.id}`, null, undefined, 'DELETE');
+      await request(`/api/${targetJob.film ? 'films' : 'jobs'}/${targetJob.id}`, null, undefined, 'DELETE');
       setJobs(previous => previous.filter(item => item.id !== targetJob.id));
       setBills(previous => previous.filter(b => !(b.category === 'job' && b.owner === targetJob.id)));
       setDeleteTarget(null);
@@ -478,6 +484,7 @@ function App() {
   }
 
   function selectJob(id) {
+    if (jobs.some(item => item.id === id && item.film)) return openFilm(id);
     setViewingStep(null);
     setChooseStyle(false);
     setLogOpen(false);
@@ -559,48 +566,25 @@ function App() {
       </div>
 
       <nav className="wb-sidebar-nav" aria-label="主菜单">
-        <button
-          type="button"
-          className={`wb-nav-item${navView === 'project' ? ' is-active' : ''}`}
-          aria-current={navView === 'project' ? 'page' : undefined}
-          title="视频创作"
-          onClick={() => navigateView('project')}>
-          <Icon name="workspace" size={17}/>
-          {!compactSidebar && <span className="wb-nav-label">视频创作</span>}
-        </button>
-        <button
-          type="button"
-          className={`wb-nav-item${navView === 'styles' ? ' is-active' : ''}`}
-          aria-current={navView === 'styles' ? 'page' : undefined}
-          title="风格库"
-          onClick={() => navigateView('styles')}>
-          <Icon name="palette" size={17}/>
-          {!compactSidebar && <span className="wb-nav-label">风格库</span>}
-        </button>
-        <button
-          type="button"
-          className={`wb-nav-item${navView === 'reference' ? ' is-active' : ''}`}
-          aria-current={navView === 'reference' ? 'page' : undefined}
-          title="参考片库"
-          onClick={() => navigateView('reference')}>
-          <Icon name="library" size={17}/>
-          {!compactSidebar && <span className="wb-nav-label">参考片库</span>}
-          {douyinActiveCount > 0 && <span className="wb-nav-badge wb-mono">{douyinActiveCount}</span>}
-        </button>
-        <button
-          type="button"
-          className={`wb-nav-item${navView === 'history' ? ' is-active' : ''}`}
-          aria-current={navView === 'history' ? 'page' : undefined}
-          title="任务历史"
-          onClick={() => navigateView('history')}>
-          <Icon name="history" size={17}/>
-          {!compactSidebar && <span className="wb-nav-label">任务历史</span>}
-          {reviewCount > 0 && <span className="wb-nav-badge is-review wb-mono">{reviewCount}</span>}
-        </button>
-        <button type="button" className={`wb-nav-item${navView === 'usage' ? ' is-active' : ''}`}
-          aria-current={navView === 'usage' ? 'page' : undefined} title="用量与耗时" onClick={() => navigateView('usage')}>
-          <Icon name="usage" size={17}/>{!compactSidebar && <span className="wb-nav-label">用量与耗时</span>}
-        </button>
+        {Object.entries(navigation).map(([view, {label, icon}]) => (
+          <button
+            key={view}
+            type="button"
+            className={`wb-nav-item${navView === view ? ' is-active' : ''}`}
+            aria-current={navView === view ? 'page' : undefined}
+            aria-label={label}
+            title={label}
+            onClick={() => {
+              if (view === 'styles') openLibrary('');
+              else if (view === 'project' && activeView.startsWith('film/')) newVideo();
+              else navigateView(view);
+            }}>
+            <Icon name={icon} size={17}/>
+            {!compactSidebar && <span className="wb-nav-label">{label}</span>}
+            {view === 'history' && reviewCount > 0 && <span className="wb-nav-badge is-review wb-mono">{reviewCount}</span>}
+            {view === 'reference' && douyinActiveCount > 0 && <span className="wb-nav-badge wb-mono">{douyinActiveCount}</span>}
+          </button>
+        ))}
       </nav>
 
       <div className="wb-sidebar-footer">
@@ -609,17 +593,13 @@ function App() {
         <button
           type="button"
           className="wb-nav-item"
-          title="模型与服务设置"
+          title="模型设置"
           onClick={() => {
             setMobileNavOpen(false);
-            setModelSettingsOpen(
-              activeView === 'reference' ? 'reference'
-                : ['storyboard', 'preview', 'composition'].includes(selectedJob?.stage) || (creating && entry === 'idea') ? 'storyboard'
-                  : selectedJob?.stage === 'voice' ? 'voice' : 'script'
-            );
+            setModelSettingsOpen('global');
           }}>
           <Icon name="sliders" size={17}/>
-          {!compactSidebar && <span className="wb-nav-label">模型与服务设置</span>}
+          {!compactSidebar && <span className="wb-nav-label">模型设置</span>}
         </button>
       </div>
     </aside>
@@ -644,16 +624,14 @@ function App() {
             </span>}
           </>}
 
-          {activeView === 'reference' && <>
-            <span className="wb-topbar-title">参考片库</span>
-            {referenceProfiles.length > 0 && <span className="wb-top-count-pill wb-mono">
-              {referenceProfiles.filter(p => p.usable).length} 个可用风格
-            </span>}
-          </>}
+          {activeView !== 'project' && navigation[activeView] && (
+            <span className="wb-topbar-title">{navigation[activeView].label}</span>
+          )}
+          {activeView === 'reference' && referenceProfiles.length > 0 && <span className="wb-top-count-pill wb-mono">
+            {referenceProfiles.filter(p => p.usable).length} 个可用风格
+          </span>}
 
-          {activeView === 'usage' && <span className="wb-topbar-title">用量与耗时</span>}
-          {activeView === 'history' && <span className="wb-topbar-title">任务历史</span>}
-          {activeView === 'styles' && <span className="wb-topbar-title">风格库</span>}
+          {filmTitle && <span className="wb-topbar-title">{filmTitle}</span>}
         </div>
 
         {activeView === 'project' && !creating && <div className="wb-topbar-right">
@@ -701,14 +679,18 @@ function App() {
         <WorkspaceBoundary key={activeView + (jobId || '')}>
           <Suspense fallback={<WorkspaceSkeleton label="正在加载制作工具…"/>}>
             {activeView === 'project' && creating && <NewProjectWorkspace
-              {...{scriptBrief,setScriptBrief,visual,setVisual,styleOptions}} provider={moduleProviders.storyboard}
+              {...{scriptBrief,setScriptBrief,articleSeconds,setArticleSeconds,visual,setVisual,styleOptions}}
+              provider={moduleProviders.agent} voiceModel={modelProps.voiceModel}
+              deferVoice={deferVoice} onVoiceSettings={modelProps.openVoiceSettings}
+              transcriptionModel={moduleProviders.transcription?.defaultModel}
+              onTranscriptionSettings={() => setModelSettingsOpen('transcription')}
               sourceType={sourceType} setSourceType={setSourceType}
               entry={entry} setEntry={setEntry} idea={idea} setIdea={value => {
                 setIdea(value); sessionStorage.setItem('vidflow.idea', value);
               }} {...{movie,setMovie,audio,setAudio,ratio,setRatio,seconds,setSeconds,music,setMusic}}
               sourceText={entry === 'script' ? scriptText : sourceText} setSourceText={entry === 'script' ? setScriptText : setSourceText}
               url={url} setUrl={setUrl}
-              onOpenSettings={() => setModelSettingsOpen(entry === 'idea' ? 'storyboard' : 'script')}
+              onOpenSettings={() => setModelSettingsOpen('agent')}
               onSubmit={createProject} busy={busy} error={error} clearError={() => setError('')}
             />}
 
@@ -749,8 +731,9 @@ function App() {
             />}
 
             {activeView === 'usage' && <UsagePage paused={!!bill}/>}
-            {activeView === 'styles' && <VideoStyleLibrary selectedId={visual.stylePresetId}
-              busy={busy} onUse={id => useLibraryStyle({stylePresetId:id})}/>}
+            {activeView === 'styles' && <SkillLibrary onUse={useLibraryStyle} onOpen={openFilm} profiles={referenceProfiles} initial={libraryId}/>}
+            {activeView.startsWith('film/') && <SkillEditor key={activeView} id={activeView.split('/')[1]} onLibrary={openLibrary}
+              onVoiceSettings={modelProps.openVoiceSettings}/>}
             {activeView === 'history' && <HistoryView
               jobs={jobs} listState={listState} hasInput={!!(idea.trim() || movie || audio || scriptText.trim() || sourceText.trim() || url.trim() || visual.referenceId || visual.stylePresetId)}
               selectedId={creating ? null : jobId}
@@ -767,11 +750,11 @@ function App() {
               onOpenSettings={() => setModelSettingsOpen('reference')}
               onActiveCountChange={setDouyinActiveCount}
               onProfilesChanged={loadReferenceProfiles}
-              onCreated={next => { selectJob(next.id); setJob(next); }}
-              onUseReference={(refId, profile) => {
-                loadReferenceProfiles();
-                useLibraryStyle(referenceSelection(refId, profile));
+              onCreated={({narration,production}) => {
+                setVisual({}); setScriptText(narration);
+                setEntry(production==='live_host'?'video':'script'); newVideo();
               }}
+              onOpenSkill={openLibrary}
             />}
           </Suspense>
         </WorkspaceBoundary>
@@ -785,7 +768,7 @@ function App() {
             <Icon name="menu" size={18}/>
           </button>
           <button type="button" className="vf-back-btn" autoFocus onClick={() => setBills(stack => stack.slice(0,-1))}>
-            返回{bills.length > 1 ? '参考片用量' : ({project:'视频创作', reference:'参考片库', history:'任务历史', usage:'用量与耗时'}[activeView] || '上一页')}
+            返回{bills.length > 1 ? '参考片用量' : (navigation[activeView]?.label || '上一页')}
           </button>
           <span className="wb-crumb-sep" aria-hidden="true">/</span>
           <span className="wb-topbar-title">用量详情</span>
@@ -805,7 +788,6 @@ function App() {
     {modelSettingsOpen && <ModelSettings
       key={modelSettingsOpen}
       initialModule={modelSettingsOpen}
-      providers={moduleProviders}
       onSaved={loadModuleProviders}
       onClose={() => setModelSettingsOpen(false)}
     />}
@@ -866,7 +848,7 @@ function App() {
       onOk={deleteJob}
       onCancel={() => { if (!busy) setDeleteTarget(null); }}
     >
-      <p>确定删除「{deleteTarget?.draft?.title || deleteTarget?.sourceTitle || '这个任务'}」吗？关联的本机文件、渲染缓存与账单记录将一并彻底清除，此操作无法撤销。</p>
+      <p>确定删除「{deleteTarget?.draft?.title || deleteTarget?.sourceTitle || '这个任务'}」吗？关联的本机文件、渲染缓存与账单记录将一并彻底清除，此操作无法撤销。{deleteTarget?.trial && '已发布的 Skill 会保留其上架样片。'}</p>
       {deleteError && <p className="inline-error" role="alert">{deleteError}</p>}
     </Modal>
   </div>;

@@ -1,0 +1,1412 @@
+[
+  {
+    "id": "7626787af5ef46a0",
+    "scene": "layers",
+    "camera": "缓推",
+    "cinema": [
+      {
+        "frame": 0,
+        "camera": "缓推",
+        "stage": "art_desk",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_dig",
+          "art_calc",
+          "art_go",
+          "art_compare"
+        ]
+      },
+      {
+        "frame": 169,
+        "camera": "切",
+        "stage": "art_dig",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_desk",
+          "art_calc",
+          "art_go",
+          "art_compare"
+        ]
+      },
+      {
+        "frame": 290,
+        "camera": "停",
+        "stage": "art_calc",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_desk",
+          "art_dig",
+          "art_go",
+          "art_compare"
+        ]
+      },
+      {
+        "frame": 411,
+        "camera": "拉远",
+        "stage": "art_go",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_desk",
+          "art_dig",
+          "art_calc",
+          "art_compare"
+        ]
+      },
+      {
+        "frame": 559,
+        "camera": "切",
+        "stage": "art_compare",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_desk",
+          "art_dig",
+          "art_calc",
+          "art_go"
+        ]
+      }
+    ],
+    "objects": [
+      {
+        "id": "paper",
+        "name": "纸底",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "rect",
+        "color": "#FFFCF5",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false
+      },
+      {
+        "id": "art_desk",
+        "name": "猫和电脑，仰头追着符号看",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "desk",
+        "stage": "art_desk"
+      },
+      {
+        "id": "art_dig",
+        "name": "挖掘机，铲起土块",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "dig",
+        "stage": "art_dig"
+      },
+      {
+        "id": "art_calc",
+        "name": "计算器，按键弹跳",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "calc",
+        "stage": "art_calc"
+      },
+      {
+        "id": "art_go",
+        "name": "棋盘，黑白子接连落下",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "go",
+        "stage": "art_go"
+      },
+      {
+        "id": "art_compare",
+        "name": "棋子和机器，围住问号",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "compare",
+        "stage": "art_compare"
+      },
+      {
+        "id": "caption",
+        "name": "字幕",
+        "x": 540,
+        "y": 1640,
+        "w": 960,
+        "h": 140,
+        "shape": "native",
+        "color": "",
+        "text": "人类沦为低等生物，从看不懂AI开始。",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "following": [
+          "论力气，人比不过挖掘机。",
+          "论算术，人快不过计算器。",
+          "连围棋世界冠军都输给了机器，",
+          "可谁也没觉得人类是低等生物。"
+        ]
+      }
+    ],
+    "duration": 11.733333333333333,
+    "offset": 0.0,
+    "title": "机器赢了比赛，人就低一等吗",
+    "action": "前三秒D桌前H伸手接屏中滑出的G，钩子一转从指间漏下，落成挖斗。镜头拉开成三格竞技台：挖斗抢在小铲前装满土，计算器先于铅笔弹出结果，棋盘上末子落定、奖杯滑向芯片。三格收回屏中，H仍平视机器，把贴向自己胸口的向下箭头揭掉。",
+    "voice": "人类沦为低等生物，从看不懂AI开始。论力气，人比不过挖掘机。论算术，人快不过计算器。连围棋世界冠军都输给了机器，可谁也没觉得人类是低等生物。",
+    "depends": [],
+    "fx": []
+  },
+  {
+    "id": "b45c323b8ea245cc",
+    "scene": "layers",
+    "camera": "快推",
+    "cinema": [
+      {
+        "frame": 0,
+        "camera": "快推",
+        "stage": "art_kitten",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_valley",
+          "art_typing",
+          "art_time",
+          "art_glyph",
+          "art_valley2"
+        ]
+      },
+      {
+        "frame": 103,
+        "camera": "拉远",
+        "stage": "art_valley",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_kitten",
+          "art_typing",
+          "art_time",
+          "art_glyph",
+          "art_valley2"
+        ]
+      },
+      {
+        "frame": 253,
+        "camera": "横移",
+        "stage": "art_typing",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_kitten",
+          "art_valley",
+          "art_time",
+          "art_glyph",
+          "art_valley2"
+        ]
+      },
+      {
+        "frame": 376,
+        "camera": "停",
+        "stage": "art_typing",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_kitten",
+          "art_valley",
+          "art_time",
+          "art_glyph",
+          "art_valley2"
+        ]
+      },
+      {
+        "frame": 445,
+        "camera": "切",
+        "stage": "art_time",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_kitten",
+          "art_valley",
+          "art_typing",
+          "art_glyph",
+          "art_valley2"
+        ]
+      },
+      {
+        "frame": 516,
+        "camera": "停",
+        "stage": "art_time",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_kitten",
+          "art_valley",
+          "art_typing",
+          "art_glyph",
+          "art_valley2"
+        ]
+      },
+      {
+        "frame": 581,
+        "camera": "缓推",
+        "stage": "art_glyph",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_kitten",
+          "art_valley",
+          "art_typing",
+          "art_time",
+          "art_valley2"
+        ]
+      },
+      {
+        "frame": 729,
+        "camera": "拉远",
+        "stage": "art_valley2",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_kitten",
+          "art_valley",
+          "art_typing",
+          "art_time",
+          "art_glyph"
+        ]
+      },
+      {
+        "frame": 844,
+        "camera": "停",
+        "stage": "art_valley2",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_kitten",
+          "art_valley",
+          "art_typing",
+          "art_time",
+          "art_glyph"
+        ]
+      }
+    ],
+    "objects": [
+      {
+        "id": "paper",
+        "name": "纸底",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "rect",
+        "color": "#FFFCF5",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false
+      },
+      {
+        "id": "art_kitten",
+        "name": "橘猫，转头眨眼",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "kitten",
+        "stage": "art_kitten"
+      },
+      {
+        "id": "art_valley",
+        "name": "峡谷，两岸分开",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "valley",
+        "stage": "art_valley"
+      },
+      {
+        "id": "art_typing",
+        "name": "键盘和猫，逐键敲击",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "typing",
+        "stage": "art_typing"
+      },
+      {
+        "id": "art_time",
+        "name": "日月和猫，轮换升落",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "time",
+        "stage": "art_time"
+      },
+      {
+        "id": "art_glyph",
+        "name": "电脑，字符从屏幕涌出",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "glyph",
+        "stage": "art_glyph"
+      },
+      {
+        "id": "art_valley2",
+        "name": "猫与电路，视线被截断",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "valley2",
+        "stage": "art_valley2"
+      },
+      {
+        "id": "caption",
+        "name": "字幕",
+        "x": 540,
+        "y": 1640,
+        "w": 960,
+        "h": 140,
+        "shape": "native",
+        "color": "",
+        "text": "看看你家的猫你就懂了。",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "following": [
+          "物种之间真正的鸿沟叫认知隔离。",
+          "你天天坐在书桌前敲电脑，",
+          "猫就在一旁蹲着，",
+          "哪怕看上一辈子，",
+          "就凭它的脑容量，",
+          "也永远弄不懂屏幕上那些符号代表什么。",
+          "而被认知隔离是个什么滋味，",
+          "人类马上就要尝到了。"
+        ]
+      }
+    ],
+    "duration": 15.35,
+    "offset": 12.9,
+    "title": "猫看人敲键盘，换成人看AI",
+    "action": "沿H垂下的手找到C，猫眼里映出一排按键。升到桌沿，手指敲击、猫耳逐次跟转；窗外日月轮换，C由小长大仍守在同一处。推入眼中，字符在玻璃另一侧合成图案，猫爪只能碰到反光。拉回同一背影构图，H坐到猫刚才的位置，M上方的G串越过他的视线。",
+    "voice": "看看你家的猫你就懂了。物种之间真正的鸿沟叫认知隔离。你天天坐在书桌前敲电脑，猫就在一旁蹲着，哪怕看上一辈子，就凭它的脑容量，也永远弄不懂屏幕上那些符号代表什么。而被认知隔离是个什么滋味，人类马上就要尝到了。",
+    "depends": [],
+    "fx": []
+  },
+  {
+    "id": "e23f3c7ab3cc4cda",
+    "scene": "layers",
+    "camera": "切",
+    "cinema": [
+      {
+        "frame": 0,
+        "camera": "切",
+        "stage": "art_news",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_lens",
+          "art_formula",
+          "art_blank"
+        ]
+      },
+      {
+        "frame": 93,
+        "camera": "停",
+        "stage": "art_news",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_lens",
+          "art_formula",
+          "art_blank"
+        ]
+      },
+      {
+        "frame": 276,
+        "camera": "横移",
+        "stage": "art_lens",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_news",
+          "art_formula",
+          "art_blank"
+        ]
+      },
+      {
+        "frame": 424,
+        "camera": "停",
+        "stage": "art_formula",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_news",
+          "art_lens",
+          "art_blank"
+        ]
+      },
+      {
+        "frame": 556,
+        "camera": "拉远",
+        "stage": "art_blank",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_news",
+          "art_lens",
+          "art_formula"
+        ]
+      },
+      {
+        "frame": 651,
+        "camera": "停",
+        "stage": "art_blank",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_news",
+          "art_lens",
+          "art_formula"
+        ]
+      }
+    ],
+    "objects": [
+      {
+        "id": "paper",
+        "name": "纸底",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "rect",
+        "color": "#FFFCF5",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false
+      },
+      {
+        "id": "art_news",
+        "name": "报纸，头版摊开",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "news",
+        "stage": "art_news"
+      },
+      {
+        "id": "art_lens",
+        "name": "放大镜，寻找证据",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "lens",
+        "stage": "art_lens"
+      },
+      {
+        "id": "art_formula",
+        "name": "公式，被划掉",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "formula",
+        "stage": "art_formula"
+      },
+      {
+        "id": "art_blank",
+        "name": "空纸，页面翻开",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "blank",
+        "stage": "art_blank"
+      },
+      {
+        "id": "caption",
+        "name": "字幕",
+        "x": 540,
+        "y": 1640,
+        "w": 960,
+        "h": 140,
+        "shape": "native",
+        "color": "",
+        "text": "大家应该都听说了，",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "following": [
+          "有位数学家说自己靠AI攻克了黎曼猜想。",
+          "虽说到现在最终审计还没结束，",
+          "但我今天想跟大家聊的不是数学。",
+          "这条新闻最恐怖的地方，",
+          "是他压根儿就没拿出一篇供人阅读的论文。"
+        ]
+      }
+    ],
+    "duration": 13.716666666666667,
+    "offset": 29.8,
+    "title": "待核验的消息，缺席的可读论文",
+    "action": "D桌上摊开一份消息剪报，题签‘黎曼猜想？’旁贴‘本人自述’。L滑过芯片图，停在‘审计中’的未闭合圆环；推开公式栏，H从剪报背后抽出标有‘论文’的文件袋。倒过来抖两次，只落下一张带代码图标的索引卡，袋口敞开。",
+    "voice": "大家应该都听说了，有位数学家说自己靠AI攻克了黎曼猜想。虽说到现在最终审计还没结束，但我今天想跟大家聊的不是数学。这条新闻最恐怖的地方，是他压根儿就没拿出一篇供人阅读的论文。",
+    "depends": [],
+    "fx": []
+  },
+  {
+    "id": "97cd12a3331b4b42",
+    "scene": "layers",
+    "camera": "切",
+    "cinema": [
+      {
+        "frame": 0,
+        "camera": "切",
+        "stage": "art_tower",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_library",
+          "art_buried",
+          "art_code"
+        ]
+      },
+      {
+        "frame": 122,
+        "camera": "停",
+        "stage": "art_tower",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_library",
+          "art_buried",
+          "art_code"
+        ]
+      },
+      {
+        "frame": 255,
+        "camera": "停",
+        "stage": "art_library",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_tower",
+          "art_buried",
+          "art_code"
+        ]
+      },
+      {
+        "frame": 429,
+        "camera": "缓推",
+        "stage": "art_buried",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_tower",
+          "art_library",
+          "art_code"
+        ]
+      },
+      {
+        "frame": 571,
+        "camera": "切",
+        "stage": "art_code",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_tower",
+          "art_library",
+          "art_buried"
+        ]
+      }
+    ],
+    "objects": [
+      {
+        "id": "paper",
+        "name": "纸底",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "rect",
+        "color": "#FFFCF5",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false
+      },
+      {
+        "id": "art_tower",
+        "name": "纸堆，纸张从天而降",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "tower",
+        "stage": "art_tower"
+      },
+      {
+        "id": "art_library",
+        "name": "书架，书脊依次竖起",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "library",
+        "stage": "art_library"
+      },
+      {
+        "id": "art_buried",
+        "name": "纸堆，掩住猫",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "buried",
+        "stage": "art_buried"
+      },
+      {
+        "id": "art_code",
+        "name": "显示器，代码滚动",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "code",
+        "stage": "art_code"
+      },
+      {
+        "id": "caption",
+        "name": "字幕",
+        "x": 540,
+        "y": 1640,
+        "w": 960,
+        "h": 140,
+        "shape": "native",
+        "color": "",
+        "text": "为什么呢？AI推演出来的内容，",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "following": [
+          "写成文字稿超过了25万页，",
+          "差不多有将近8套《大英百科全书》那么厚，",
+          "连作者自己都说，这东西没法读，",
+          "于是干脆只把代码公开了。"
+        ]
+      }
+    ],
+    "duration": 11.416666666666666,
+    "offset": 44.88,
+    "title": "把机器推演换成纸页会有多厚",
+    "action": "索引卡插入M，屏内代码投下虚线纸堆，标‘若写成文字’。P从下向上垒过H头顶，标尺越过25万页；横拉出并排百科全书书脊，七套实色、第八套接近填满。H翻开第一摞就被层层折页挡住，合上模型，画面只剩公开窗口内的代码卡。",
+    "voice": "为什么呢？AI推演出来的内容，写成文字稿超过了25万页，差不多有将近8套《大英百科全书》那么厚，连作者自己都说，这东西没法读，于是干脆只把代码公开了。",
+    "depends": [],
+    "fx": []
+  },
+  {
+    "id": "d6481a89c185408e",
+    "scene": "layers",
+    "camera": "停",
+    "cinema": [
+      {
+        "frame": 0,
+        "camera": "停",
+        "stage": "art_math",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_novel"
+        ]
+      },
+      {
+        "frame": 51,
+        "camera": "停",
+        "stage": "art_math",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_novel"
+        ]
+      },
+      {
+        "frame": 144,
+        "camera": "拉远",
+        "stage": "art_novel",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_math"
+        ]
+      },
+      {
+        "frame": 260,
+        "camera": "停",
+        "stage": "art_novel",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_math"
+        ]
+      }
+    ],
+    "objects": [
+      {
+        "id": "paper",
+        "name": "纸底",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "rect",
+        "color": "#FFFCF5",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false
+      },
+      {
+        "id": "art_math",
+        "name": "函数和书，页边翻动",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "math",
+        "stage": "art_math"
+      },
+      {
+        "id": "art_novel",
+        "name": "书与帆船，船浮出书页",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "novel",
+        "stage": "art_novel"
+      },
+      {
+        "id": "caption",
+        "name": "字幕",
+        "x": 540,
+        "y": 1640,
+        "w": 960,
+        "h": 140,
+        "shape": "native",
+        "color": "",
+        "text": "再说了，",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "following": [
+          "读25万页的数学推导，",
+          "跟读25万页的文字小说，",
+          "那完全是两码事。"
+        ]
+      }
+    ],
+    "duration": 5.516666666666667,
+    "offset": 57.43999999999999,
+    "title": "相同页数，两种阅读负担",
+    "action": "俯拍两本同厚的书共用一根25万页标尺。右页小帆船顺着文字行驶，翻页后已到远岸；左页L沿推导往前挪一步，细线却牵回前面几处条件，手指夹住几页来回核对。定在船已靠岸、镜片仍停在原行的上下分格。",
+    "voice": "再说了，读25万页的数学推导，跟读25万页的文字小说，那完全是两码事。",
+    "depends": [],
+    "fx": []
+  },
+  {
+    "id": "492d330d3ba8426b",
+    "scene": "layers",
+    "camera": "切",
+    "cinema": [
+      {
+        "frame": 0,
+        "camera": "切",
+        "stage": "art_wiles",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_years"
+        ]
+      },
+      {
+        "frame": 185,
+        "camera": "停",
+        "stage": "art_years",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_wiles"
+        ]
+      },
+      {
+        "frame": 264,
+        "camera": "停",
+        "stage": "art_years",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_wiles"
+        ]
+      },
+      {
+        "frame": 342,
+        "camera": "停",
+        "stage": "art_years",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_wiles"
+        ]
+      }
+    ],
+    "objects": [
+      {
+        "id": "paper",
+        "name": "纸底",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "rect",
+        "color": "#FFFCF5",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false
+      },
+      {
+        "id": "art_wiles",
+        "name": "文稿，笔在纸上写动",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "wiles",
+        "stage": "art_wiles"
+      },
+      {
+        "id": "art_years",
+        "name": "日历，页角飞起",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "years",
+        "stage": "art_years"
+      },
+      {
+        "id": "caption",
+        "name": "字幕",
+        "x": 540,
+        "y": 1640,
+        "w": 960,
+        "h": 140,
+        "shape": "native",
+        "color": "",
+        "text": "怀尔斯给费马大定理写的证明有100多页，",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "following": [
+          "从宣布到发表，",
+          "光是审议和补充，",
+          "学界就花了两年。"
+        ]
+      }
+    ],
+    "duration": 7.1,
+    "offset": 63.5,
+    "title": "百余页证明也要反复审议",
+    "action": "绿桌面上P封签‘怀尔斯·费马大定理’，纸夹扣住‘100多页’。左端宣布、右端发表两只档案架之间，稿件被铅笔圈注、退回、补页再送出。墙上年历完整走过两轮，稿夹才落进右架，露出两道年度刻痕。",
+    "voice": "怀尔斯给费马大定理写的证明有100多页，从宣布到发表，光是审议和补充，学界就花了两年。",
+    "depends": [],
+    "fx": []
+  },
+  {
+    "id": "9e600deac69943a9",
+    "scene": "layers",
+    "camera": "拉远",
+    "cinema": [
+      {
+        "frame": 0,
+        "camera": "拉远",
+        "stage": "art_balls",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_clocks",
+          "art_check",
+          "art_ceiling"
+        ]
+      },
+      {
+        "frame": 96,
+        "camera": "停",
+        "stage": "art_balls",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_clocks",
+          "art_check",
+          "art_ceiling"
+        ]
+      },
+      {
+        "frame": 178,
+        "camera": "切",
+        "stage": "art_clocks",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_balls",
+          "art_check",
+          "art_ceiling"
+        ]
+      },
+      {
+        "frame": 330,
+        "camera": "横移",
+        "stage": "art_check",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_balls",
+          "art_clocks",
+          "art_ceiling"
+        ]
+      },
+      {
+        "frame": 431,
+        "camera": "停",
+        "stage": "art_check",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_balls",
+          "art_clocks",
+          "art_ceiling"
+        ]
+      },
+      {
+        "frame": 482,
+        "camera": "停",
+        "stage": "art_check",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_balls",
+          "art_clocks",
+          "art_ceiling"
+        ]
+      },
+      {
+        "frame": 588,
+        "camera": "停",
+        "stage": "art_ceiling",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_balls",
+          "art_clocks",
+          "art_check"
+        ]
+      },
+      {
+        "frame": 694,
+        "camera": "停",
+        "stage": "art_ceiling",
+        "zoom": 1,
+        "focus": "",
+        "hide": [
+          "art_balls",
+          "art_clocks",
+          "art_check"
+        ]
+      }
+    ],
+    "objects": [
+      {
+        "id": "paper",
+        "name": "纸底",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "rect",
+        "color": "#FFFCF5",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false
+      },
+      {
+        "id": "art_balls",
+        "name": "橙子，逐颗堆叠",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "balls",
+        "stage": "art_balls"
+      },
+      {
+        "id": "art_clocks",
+        "name": "时钟，表针旋转",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "clocks",
+        "stage": "art_clocks"
+      },
+      {
+        "id": "art_check",
+        "name": "放大镜，沿稿纸游走",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "check",
+        "stage": "art_check"
+      },
+      {
+        "id": "art_ceiling",
+        "name": "纸堆和大脑，触到上限",
+        "x": 540,
+        "y": 789,
+        "w": 1008,
+        "h": 1450,
+        "shape": "illustration",
+        "color": "",
+        "text": "",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "illustration": "ceiling",
+        "stage": "art_ceiling"
+      },
+      {
+        "id": "caption",
+        "name": "字幕",
+        "x": 540,
+        "y": 1640,
+        "w": 960,
+        "h": 140,
+        "shape": "native",
+        "color": "",
+        "text": "黑尔斯证明开普勒猜想，",
+        "dx": 0,
+        "dy": 0,
+        "scale": 1,
+        "opacity": 1,
+        "font": "sans",
+        "hidden": false,
+        "following": [
+          "用了250页纸，",
+          "12位审稿人足足啃了4年，",
+          "到最后也没能全部审完，",
+          "只说了一句，",
+          "99%确信是对的。",
+          "250页读了4年。",
+          "这就已经碰到了碳基大脑的生理天花板了。"
+        ]
+      }
+    ],
+    "duration": 14.1,
+    "offset": 71.32,
+    "title": "十二人四年，确信不等于审完",
+    "action": "一叠橙球在另一只稿夹上堆稳，露出‘黑尔斯·开普勒猜想／250页’。俯视长桌，十二支不同角度的笔分领稿页，四圈年轮逐层铺开。收稿时仍有未勾栏，旁边批注气泡写‘99%确信’，不画成完成率。镜头靠近，250页和4年的夹板向上推，顶住脑形软垫与桌架横梁。",
+    "voice": "黑尔斯证明开普勒猜想，用了250页纸，12位审稿人足足啃了4年，到最后也没能全部审完，只说了一句，99%确信是对的。250页读了4年。这就已经碰到了碳基大脑的生理天花板了。",
+    "depends": [],
+    "fx": []
+  }
+]
