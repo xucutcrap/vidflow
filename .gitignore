@@ -24,3 +24,6 @@ __pycache__/
 !/tests/test_skill_workbench.py
 !/tests/test_film_articles.py
 !/tests/test_film_covers.py
+!/tests/test_fframes.py
+
+/workbench/fframes/target/

@@ -4,8 +4,9 @@ import hashlib
 import io
 import itertools
 import subprocess
+from copy import deepcopy
 
-from . import film_board, film_previews, skill_agent, skill_canvas
+from . import film_board, film_previews, film_rust, skill_agent, skill_canvas
 from . import skill_engine as engine
 from .film_board import compact
 from .skill_library import check, read, relative, save
@@ -42,6 +43,17 @@ PAINT = """
 box 使用项目实际分辨率像素。第一项为满幅背景，主角、道具、文字分别为独立对象。按顺序透明合成。每帧对每个可见对象调用 paint(im,d,o,f)，im 是此对象 box 大小的 RGBA 透明图，d 是 ImageDraw.Draw(im)，使用局部坐标 0..w,0..h。使用 o['id'] 分支、o['color'] 填色、o['text'] 绘字。可定义辅助函数，禁止打印。每帧从时间重算。可返回 (横移像素,纵移像素,顺时针角度,缩放倍数) 或 None。对象中心和编辑变换由宿主负责。
 预置 math,random,Image,ImageDraw,ImageOps,ImageFilter,ImageColor,font(字号) 中文字体。仅限 Pillow 与 Python 标准库。无网络、写文件、外部进程。使用连贯的关节锚点组合身体部件，避免肢体断裂、元素穿插、文字裁切。每个分镜包含多个子镜头，允许换景。f 是字典，t 为本段秒、p 为本段进度、cue 从1开始、local 为本镜秒、u 为本镜进度，text 为本句字幕。字幕另绘在画幅高度 85% 附近，留出空间。
 每条 cues=[编号,相对起始帧,原文] 对应一条 cinema，保持原序。camera 可用切、停、缓推、快推、横移、拉远。hide 列出本镜隐藏 id，背景不能隐藏。可选 zoom 1..3、focus 为可见 id。fx 可用 [本段相对秒,按键/落子/翻页/提示/风浪] 组成的数组。"""
+
+
+RUST_PAINT = """
+请直接编写 Rust 2021 源码绘制本分镜所有画面和动画，每个对象都由你的代码逐帧绘制。遵循锁定风格的构图、材质、色彩与节奏，忽略风格包中的语言、运行方式和脚本要求。返回
+{"code":"pub fn paint(c: &mut Canvas, o: &Object, f: &Frame) { ... }","objects":[{"id":"bg","name":"背景","box":[中心x,中心y,宽,高],"color":"#112233"},{"id":"actor","name":"主角","box":[中心x,中心y,宽,高],"color":"#FFAA55","text":""}],"cinema":[{"cue":1,"camera":"停","hide":[]}],"captionColor":"#FFFFFF","fx":[]}
+code 是完整可编译的 Rust 程序字符串，允许辅助函数。已导入 Canvas、Object 和 Frame。仅用安全 Rust 标准库与以下接口，禁止依赖包、文件、进程、unsafe、全局状态和原始 XML。数字参数均为 f64（如 2.0），颜色为 0xRRGGBB 的 u32。
+每帧对每个可见对象按顺序调用一次 paint，无返回值。match o.id（&str）区分对象。box 用项目实际像素，局部原点为左上，宽高 o.w,o.h。首层须覆盖全幅。用 o.color 画对象主色、o.text 画可编辑文字。主体、道具、标题分层，跨镜同一角色沿用造型比例。宿主处理对象位置和编辑变换。画幅 85% 高度留给另绘的字幕。
+f.t 是本段秒数，f.seconds 为时长，f.p 为本段进度，f.cue 为从 1 开始的 u32 子镜号，f.local 是子镜秒数，f.u 是子镜进度。每帧据此重算，设计连贯的角色表演、关节锚点、跟随运动与前后景变化。不要只靠运镜移动静物。
+可调用 c.rect(x,y,w,h,圆角半径,色), c.ellipse(cx,cy,rx,ry,色), c.circle(cx,cy,r,色), c.line(x1,y1,x2,y2,线宽,色), c.path("M...Z",色) 填充，c.stroke("M...C...",线宽,色) 描边，路径为单行 SVG d 字符串 &str，动态路径使用 &format!(...)。c.text(中心x,基线y,字号,文字&str,色)。c.push(dx,dy,顺时针角度,正缩放倍数,透明度0到1) 后按新坐标绘制，必须 c.pop() 配对。每帧最多 5000 次操作。
+每条 cues=[编号,相对起始帧,原文] 对应一条 cinema，保持原序。camera 可用切、停、缓推、快推、横移、拉远。hide 为隐藏 id 数组，不能隐藏背景。可选 zoom 1..3、focus 为可见 id。fx 可用 [本段相对秒,按键/落子/翻页/提示/风浪] 组成的数组。
+"""
 
 
 class NeedsRevision(ValueError):
@@ -226,6 +238,15 @@ class Session:
         self.films, self.p = films, p
         self.root = films.folder(p["id"])
         self.refs = References(self.root)
+        self.language = "rust" if p.get("boardProtocol") == "rust-1" else "python"
+        self.paint = PAINT
+        if self.language == "rust":
+            self.refs.granted = False
+            if p["engine"] == "gouache":
+                # The first three files alphabetically can be unrelated prop details.
+                sheets = [f"references/boards/sheet-{i}.jpg" for i in range(1, 5)] + ["references/motion.jpg"]
+                self.refs.defaults = [name for name in sheets if name in self.refs.files] or self.refs.defaults
+            self.paint = film_board.drawing_style(self.refs.root, p["skillName"], p["number"]) + RUST_PAINT
         self.context = self.refs.context()
         self.manifest = read(self.root / "manifest.json")
         self.asset = (
@@ -269,7 +290,7 @@ class Session:
             :7
         ]
         context = {
-            "spec": p["spec"],
+            "spec": film_board.drawing_spec(p),
             "brief": p["brief"],
             "idea": p["text"] if p["kind"] == "idea" else "",
             "bible": bible,
@@ -277,7 +298,7 @@ class Session:
             "previous": groups[index - 1]["action"] if index else "",
             "following": groups[index + 1]["action"] if index + 1 < len(groups) else "",
         }
-        task = f"绘制第 {index + 1}/{len(groups)} 个分镜。{compact(context)}\n{PAINT}"
+        task = f"绘制第 {index + 1}/{len(groups)} 个分镜。{compact(context)}\n{self.paint}"
         snapshot = [
             task,
             self.context,
@@ -287,7 +308,7 @@ class Session:
             p["tracks"],
             p["speed"],
             p.get("asset"),
-            skill_canvas.VERSION,
+            film_rust.VERSION if self.language == "rust" else skill_canvas.VERSION,
         ]
         key = hashlib.sha256(compact(snapshot).encode()).hexdigest()
         checkpoint = self.root / "checkpoints" / (key + ".json")
@@ -297,7 +318,7 @@ class Session:
             if "shot" in saved:
                 shot = saved["shot"]
                 validate([shot], p["spec"])
-                skill_canvas.source(self.root, shot["program"])
+                skill_canvas.source(self.root, shot["program"], self.language)
                 filename = film_previews.render(self.root, p, shot)
                 self.films.log(
                     p, p["stage"], operation="复用已复核分镜", board=index + 1
@@ -315,13 +336,13 @@ class Session:
             output = self.ask("paint_board", request, names, actual)
             actual = []
             try:
-                shot = skill_canvas.assemble(self.root, p["spec"], group, output)
+                shot = skill_canvas.assemble(self.root, p["spec"], group, output, self.language)
                 self.films.attach_visuals(p, shot)
                 validate([shot], p["spec"])
                 self.films.log(
                     p,
                     p["stage"],
-                    operation="隔离绘制",
+                    operation="编译 Rust 分镜" if self.language == "rust" else "隔离绘制",
                     board=index + 1,
                     program=shot["program"],
                 )
@@ -401,28 +422,44 @@ class Session:
         for shot in targets:
             clip = film_previews.render(self.root, self.p, shot)
             images = list(sheets(self.root / "clips" / clip, shot, self.p["spec"]))
-            source = skill_canvas.source(self.root, shot["program"])
+            source = skill_canvas.source(self.root, shot["program"], self.language)
             prompt = (
                 f"根据要求修改当前分镜。保留无关画面和原时间点。要求 {message}。"
                 '返回 {"changes":[{"shot":"当前id","object":"对象id","patch":{"dx":20}}]}。'
                 "可改 dx dy scale opacity hidden color text font travel rise turn，或 poses 数组，节点为 [进度0到1,横移像素,纵移像素,角度,缩放倍数]。复杂绘图或动作变化可另返 code 字段替换完整程序。"
                 "不涉及本分镜时返回空 changes。"
-                + PAINT
+                + self.paint
                 + "\n当前工程对象 "
                 + compact(shot)
                 + "\n当前源代码 "
                 + source
             )
-            result = self.ask(tool, prompt, self.refs.defaults, images)
-            changes = result.get("changes", [])
-            if changes:
-                skill_agent.apply_changes([shot], changes)
-            if result.get("code"):
-                shot["program"] = skill_canvas.store(self.root, result["code"])
-            if changes or result.get("code"):
-                validate([shot], self.p["spec"])
-                film_previews.render(self.root, self.p, shot)
+            retries = self.p["attempts"] if self.language == "rust" else 0
+            correction = ""
+            for attempt in range(retries + 1):
+                result = self.ask(tool, prompt + correction, self.refs.defaults, images)
+                changes = result.get("changes", [])
+                if not changes and not result.get("code"):
+                    break
+                # Only publish a replacement after it compiles and renders.
+                candidate = deepcopy(shot)
+                try:
+                    if changes:
+                        skill_agent.apply_changes([candidate], changes)
+                    if result.get("code"):
+                        candidate["program"] = skill_canvas.store(self.root, result["code"], self.language)
+                    validate([candidate], self.p["spec"])
+                    film_previews.render(self.root, self.p, candidate)
+                except (ValueError, TypeError, KeyError, IndexError) as exc:
+                    if self.language != "rust":
+                        raise
+                    if attempt == retries:
+                        raise NeedsRevision(f"修改未通过，已保留原分镜。{exc}") from exc
+                    correction = f"\n第 {attempt + 1} 次修正。{str(exc)[-1100:]}。请返回完整修改。上版 {compact(result)}"
+                    continue
+                shot.update(candidate)
                 affected.add(shot["id"])
+                break
         check(affected, "没有匹配的修改，请指出分镜或对象")
         return affected
 
@@ -442,7 +479,7 @@ class Session:
             plan = self.ask("plan_storyboard", prompt + correction, self.refs.defaults)
             try:
                 bible, groups = film_board.parse_plan(
-                    plan, lines, frames, p["spec"]["fps"]
+                    plan, lines, frames, p["spec"]["fps"], limit=5 if self.language == "rust" else None
                 )
                 break
             except (ValueError, KeyError, TypeError) as exc:

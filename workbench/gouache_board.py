@@ -57,7 +57,7 @@ def drawing(snapshot, p, bible, groups, index):
     style = (snapshot / "references/style.md").read_text().split("## 画面")[-1].split("## 声音")[0]
     instructions = (snapshot / "SKILL.md").read_text()
     direction = next((line for line in instructions.splitlines() if "语义分镜" in line), "")
-    context = dict(board=group, bible=bible, brief=p["brief"], spec=p["spec"],
+    context = dict(board=group, bible=bible, brief=p["brief"], spec=film_board.drawing_spec(p),
                    previous=groups[index - 1]["action"] if index else "",
                    following=groups[index + 1]["action"] if index + 1 < len(groups) else "")
     # The director already has the full index. Send the painter just the

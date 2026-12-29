@@ -8,7 +8,7 @@ import tempfile
 from copy import deepcopy
 from pathlib import Path
 
-from . import film_speech, skill_engine as engine
+from . import film_fframes, film_speech, skill_engine as engine
 from .skill_library import LOCK, check, digest, read, save
 
 
@@ -33,8 +33,10 @@ def preview_path(folder, p, shot):
         spoken = [film_speech.spoken(p, text) for text in captions]
         if spoken != captions:
             inputs.append(spoken)
+    if film_fframes.selected(p["spec"]):
+        inputs.append(film_fframes.version())
     if shot.get("program"):
-        inputs.append(engine.skill_canvas.VERSION)
+        inputs.append(engine.skill_canvas.version(shot))
     key = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:24]
     return folder / "clips" / f"preview-{key}.mp4"
 
@@ -78,7 +80,7 @@ def render(folder, p, shot):
     output.parent.mkdir(exist_ok=True)
     board = deepcopy(shot)
     fps = min(24, spec["fps"])
-    small = dict(fps=fps, width=spec["width"] // 2, height=spec["height"] // 2)
+    small = dict(spec, fps=fps, width=spec["width"] // 2, height=spec["height"] // 2)
     # Layer movement is specified in output pixels. Camera coordinates are in design units.
     for o in board["objects"]:
         for key in ("dx", "dy", "travel", "rise"):
@@ -95,6 +97,8 @@ def render(folder, p, shot):
         if shot.get("program"):
             for name in ("manifest.json", "skill-snapshot", "programs"):
                 (tmp / name).symlink_to(folder.resolve() / name)
+            src = None
+        elif film_fframes.selected(spec) and not film_fframes.native_art(shot):
             src = None
         else:
             src = engine.compile_engine(folder, cinema=True)
@@ -264,7 +268,8 @@ def refresh_revision(folder, p):
 def render_poster(folder, p, shot):
     poster = preview_path(folder, p, shot).with_suffix(".jpg")
     if not poster.is_file():
-        src = engine.compile_engine(folder, cinema=True)
+        vector_only = film_fframes.selected(p["spec"]) and not film_fframes.native_art(shot)
+        src = None if vector_only else engine.compile_engine(folder, cinema=True)
         engine.render_shot(folder, p["spec"], shot, src, poster=poster)
     return poster.name
 

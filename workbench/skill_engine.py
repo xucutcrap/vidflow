@@ -1,4 +1,4 @@
-"""Compile only reviewed, bundled drawing code. All project input is declarative."""
+"""Render editable shots with bundled engines or isolated project drawing programs."""
 
 import hashlib
 import json
@@ -13,7 +13,7 @@ from functools import lru_cache
 from itertools import groupby
 from pathlib import Path
 
-from . import film_sound, recording, skill_canvas
+from . import film_fframes, film_rust, film_sound, recording, skill_canvas
 from .skill_library import GOUACHE, check, copy, save, upload
 
 HERE = Path(__file__).parent
@@ -427,8 +427,11 @@ def render_shot(root, spec, shot, engine, force=False, *, poster=None):
     cache = root / "clips"
     cache.mkdir(exist_ok=True)
     inputs = [spec, {k: v for k, v in shot.items() if k != "fx"}]
+    vector = film_fframes.selected(spec)
+    if vector:
+        inputs.append(film_fframes.version())
     if shot.get("program"):
-        inputs.append(skill_canvas.VERSION)
+        inputs.append(skill_canvas.version(shot))
     key = hashlib.sha256(json.dumps(inputs, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
     dest = cache / (key + ".mp4")
     candidates = [dest]
@@ -437,7 +440,7 @@ def render_shot(root, spec, shot, engine, force=False, *, poster=None):
         # invalidate identical pixels. Still recognize older projects' files.
         picture = {k: v for k, v in inputs[1].items()
                    if k not in ("id", "voice", "title", "action", "beat")}
-        key = hashlib.sha256(json.dumps([spec, picture], sort_keys=True).encode()).hexdigest()[:24]
+        key = hashlib.sha256(json.dumps([spec, picture, *inputs[2:]], sort_keys=True).encode()).hexdigest()[:24]
         dest = cache / (key + ".mp4")
         candidates.insert(0, dest)
     if poster is None and not force:
@@ -450,15 +453,16 @@ def render_shot(root, spec, shot, engine, force=False, *, poster=None):
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         folder = Path(tmp)
         items = shot["objects"]
-        if shot.get("program"):
-            args = [*FF, "-f", "rawvideo", "-s", f"{w}x{h}", "-pix_fmt", "rgb24", "-r", str(fps), "-i", "-"]
+        if (vector and not film_fframes.native_art(shot)) or shot.get("program"):
+            args = [*FF, "-f", "rawvideo", "-s", f"{w}x{h}", "-pix_fmt",
+                    "rgba" if vector else "rgb24", "-r", str(fps), "-i", "-"]
         else:
             if shot.get("cinema") and not (engine / "skill_pixels.hpp").exists():
                 engine = compile_engine(root, cinema=True)
             elif any(o.get("poses") for o in items) and "samplePose" not in (engine / "skill_layers.hpp").read_text():
                 engine = compile_engine(root, motion=True)
-            prepare_scene(folder, shot, spec, engine)
-            small = (w, h) == (540, 960) and (engine / "skill_pixels.hpp").exists() and poster is None
+            prepare_scene(folder, film_fframes.without_caption(shot) if vector else shot, spec, engine)
+            small = (w, h) == (540, 960) and (engine / "skill_pixels.hpp").exists() and (poster is None or vector)
             args = [*FF, "-f", "rawvideo", "-s", ("540x960" if small else "1080x1920"), "-pix_fmt", "rgba", "-r", str(fps), "-i", "-"]
         filters = [f"[0:v]scale={w}:{h}:out_color_matrix=bt709,setsar=1[v0]"]
         n = 0
@@ -505,9 +509,22 @@ def render_shot(root, spec, shot, engine, force=False, *, poster=None):
             # representative frame in the first cut before encoding the video.
             first = shot["cinema"][1]["frame"] if len(shot["cinema"]) > 1 else frames
             at = 0 if n else first // 3
-            rgba = run([engine / "film", str(at), str(at + 1), str(fps)], folder)
-            run([*args, "-filter_complex", ";".join(filters), "-map", "[out]", "-frames:v", "1",
-                 "-q:v", "3", "poster.jpg"], folder, input=rgba)
+            args += ["-filter_complex", ";".join(filters), "-map", "[out]", "-frames:v", "1",
+                     "-q:v", "3", "poster.jpg"]
+            if shot.get("language") == "rust":
+                film_rust.encode(root, folder, shot, spec, args, at=at)
+            elif vector and film_fframes.native_art(shot):
+                command = [engine / "film", str(at), str(at + 1), str(fps)]
+                if small:
+                    command.append("preview")
+                with sp.Popen(command, cwd=folder, stdout=sp.PIPE) as draw:
+                    film_fframes.encode(folder, shot, spec, [at], args, painting=draw.stdout)
+                    check(draw.wait() == 0, "海报绘制失败")
+            elif vector:
+                film_fframes.encode(folder, shot, spec, [at], args)
+            else:
+                rgba = run([engine / "film", str(at), str(at + 1), str(fps)], folder)
+                run(args, folder, input=rgba)
             (folder / "poster.jpg").replace(poster)
             return poster, False
         args += [
@@ -534,15 +551,22 @@ def render_shot(root, spec, shot, engine, force=False, *, poster=None):
             "-an",
             "clip.mp4",
         ]
-        if shot.get("program"):
+        if shot.get("language") == "rust":
+            film_rust.encode(root, folder, shot, spec, args)
+        elif shot.get("program"):
             skill_canvas.encode(root, folder, shot, spec, args)
+        elif vector and not film_fframes.native_art(shot):
+            film_fframes.encode(folder, shot, spec, range(frames), args)
         else:
             command = [engine / "film", "0", str(frames), str(fps)]
             if small:
                 command.append("preview")
             with sp.Popen(command, cwd=folder, stdout=sp.PIPE) as draw:
                 try:
-                    run(args, folder, stdin=draw.stdout)
+                    if vector:
+                        film_fframes.encode(folder, shot, spec, range(frames), args, painting=draw.stdout)
+                    else:
+                        run(args, folder, stdin=draw.stdout)
                 finally:
                     draw.stdout.close()
                 check(draw.wait() == 0, "镜头绘制失败")

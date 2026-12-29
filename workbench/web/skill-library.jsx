@@ -336,12 +336,37 @@ export function VoiceChoice({enhanced, onChange, disabled}) {
   </div>;
 }
 
+export function RenderEnginePicker({value = 'default', available, rustAvailable, local, adapter, disabled, onChange}) {
+  const rust = !local && !adapter;
+  const ready = available && (!rust || rustAvailable !== false);
+  return <>
+    <Pick label="渲染引擎" value={value} disabled={disabled} onChange={onChange}
+      options={ready || value === 'fframes'
+        ? [['default', '跟随风格'], ['fframes', 'FFrames']]
+        : [['default', '跟随风格']]}/>
+    {!available && available !== undefined
+      ? <small className="wb-muted-copy">本机 FFrames 未就绪，请运行 npm run build:fframes。</small>
+      : rust && rustAvailable === false
+        ? <small className="wb-muted-copy">Rust 绘图环境未就绪，请运行 rustup target add wasm32-unknown-unknown。</small>
+        : value === 'fframes' && <small className="wb-muted-copy">{rust
+          ? '沿用所选风格，大模型逐镜编写 Rust 动画，本机编译后由 FFrames 渲染。'
+          : adapter ? '使用已授权的风格脚本，FFrames 在本机合成画面和字幕。'
+            : '沿用所选风格，本机样例由 FFrames 合成，不生成 Rust 代码。'}</small>}
+  </>;
+}
+
 export function SkillChoice({value, onChange, busy, voiceModel, onVoiceSettings, recorded, article, synthesized, deferVoice}) {
   const [skills, setSkills] = useState([]);
+  const [fframes, setFframes] = useState();
+  const [rustAvailable, setRustAvailable] = useState();
   const [error, setError] = useState('');
   useEffect(() => {
     request('/api/skills')
-      .then((r) => setSkills(r.skills.filter((s) => s.active && !s.disabled)))
+      .then((r) => {
+        setSkills(r.skills.filter((s) => s.active && !s.disabled));
+        setFframes(r.fframesAvailable);
+        setRustAvailable(r.rustAvailable);
+      })
       .catch((e) => setError(e.message));
   }, []);
   const active = skills.find((s) => s.id === (value.skill || 'free'));
@@ -360,6 +385,9 @@ export function SkillChoice({value, onChange, busy, voiceModel, onVoiceSettings,
         </div>
       )}
       {v?.engine === 'gouache' && active.id !== 'gouache' && <small>水粉原生引擎仅支持竖屏 9:16</small>}
+      {v && <RenderEnginePicker value={value.renderEngine}
+        available={fframes} rustAvailable={rustAvailable} adapter={v.engine === 'javascript'}
+        disabled={busy} onChange={renderEngine => onChange({...value, renderEngine})}/>}
       {v?.engine === 'layers' && <small>Agent 会按需查阅参考资料，在本机隔离绘制并发送预览帧复核，可能多次调用模型。</small>}
       {recorded && <VoiceChoice enhanced={value.voiceEnhanced} disabled={busy}
         onChange={voiceEnhanced => onChange({...value, voiceEnhanced})}/>}
@@ -554,14 +582,17 @@ function ImportForm({run, profiles, projects, busy, close}) {
   );
 }
 
-function Trial({entry, v, run, onOpen, busy}) {
+function Trial({entry, v, run, onOpen, busy, fframesAvailable, rustAvailable}) {
   const [settings, set] = useState({seconds: 15, speed: 1});
   const [text, write] = useState('');
   const [media, record] = useState();
   const [srt, captions] = useState();
   const [asset, setAsset] = useState();
+  const [redraw, setRedraw] = useState(false);
+  const cat = entry.id === 'gouache' && v.number === 1 && !text.trim() && !asset && !media;
+  const fframes = settings.renderEngine === 'fframes';
   const local =
-    ((entry.id === 'gouache' && v.number === 1 && !text && !asset) ||
+    ((cat && !(fframes && redraw)) ||
       (v.engine === 'javascript' && text.trim())) &&
     !media &&
     settings.quality !== 'fine';
@@ -587,8 +618,16 @@ function Trial({entry, v, run, onOpen, busy}) {
         {media && <VoiceChoice enhanced={settings.voiceEnhanced} disabled={busy}
           onChange={voiceEnhanced => set({...settings, voiceEnhanced})}/>}
         <div className="sk-options">
+          <RenderEnginePicker value={settings.renderEngine} available={fframesAvailable} disabled={busy}
+            local={local} adapter={v.engine === 'javascript'} rustAvailable={rustAvailable}
+            onChange={renderEngine => {setRedraw(false); set({...settings, renderEngine});}}/>
           <Options trial settings={settings} set={set} defaults={v.defaults} busy={busy} />
         </div>
+        {cat && fframes && settings.quality !== 'fine' && <label>
+          <input type="checkbox" checked={redraw} disabled={busy || rustAvailable === false}
+            onChange={e => setRedraw(e.target.checked)}/>
+          用大模型编写 Rust，重绘橘猫样例
+        </label>}
         {media && !srt && <small>原声音轨将发送至口播听写模型，可能产生费用。</small>}
         <small>
           {local
@@ -603,6 +642,7 @@ function Trial({entry, v, run, onOpen, busy}) {
           className="primary"
           disabled={
             busy ||
+            (fframes && (!fframesAvailable || (!local && v.engine !== 'javascript' && rustAvailable === false))) ||
             v.gaps.length > 0 ||
             v.state === 'draft' ||
             (v.engine === 'javascript' && !v.grants.includes('script'))
@@ -722,7 +762,7 @@ function StylePreview({entry, version, thumbnail = false}) {
   );
 }
 
-function Detail({entry, v, select, projects, run, onOpen, onUse, busy}) {
+function Detail({entry, v, select, projects, run, onOpen, onUse, busy, fframesAvailable, rustAvailable}) {
   const [modal, contextHolder] = Modal.useModal();
   const [rules, write] = useState(v.rules);
   const [name, rename] = useState(v.name);
@@ -992,7 +1032,7 @@ function Detail({entry, v, select, projects, run, onOpen, onUse, busy}) {
                   检查草稿
                 </button>
               )}
-              <Trial {...{entry, v, run, onOpen, busy}} />
+              <Trial {...{entry, v, run, onOpen, busy, fframesAvailable, rustAvailable}} />
             </section>
             <section hidden={tab !== 'tune'} className="sk-stack">
               {Object.entries(suggestions)
@@ -1022,7 +1062,7 @@ function Detail({entry, v, select, projects, run, onOpen, onUse, busy}) {
           <h3>验证记录（{v.tests.length}）</h3>
           {v.tests.map((t, i) => (
             <p key={i}>
-              {new Date(t.at * 1000).toLocaleString()} · r{t.revision} · {t.passed ? '通过' : t.error}
+              {new Date(t.at * 1000).toLocaleString()} · r{t.revision} · {t.language === 'rust' ? 'FFrames · Rust' : t.renderEngine === 'fframes' ? 'FFrames' : '跟随风格'} · {t.passed ? '通过' : t.error}
             </p>
           ))}
           <h3>关联项目（{linked.length}）</h3>
@@ -1149,7 +1189,8 @@ export function SkillLibrary({onOpen, onUse, profiles, initial}) {
               }}
             />
           ) : v ? (
-            <Detail {...{entry, v, run, select, onUse, onOpen, busy}} projects={data.projects} />
+            <Detail {...{entry, v, run, select, onUse, onOpen, busy}} projects={data.projects}
+              fframesAvailable={data.fframesAvailable} rustAvailable={data.rustAvailable} />
           ) : (
             <div className="sk-empty">{query ? '试试其他名称或来源' : '正在读取风格…'}</div>
           )}

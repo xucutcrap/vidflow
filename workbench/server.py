@@ -22,7 +22,7 @@ from .jobs import Conflict, Jobs, UPLOADED_VOICE
 from .model_provider import ModelProvider, VOICE_CATALOG
 from .production import Production, ROOT
 from .projects import Projects
-from . import creative_provider, recording
+from . import creative_provider, film_fframes, film_rust, recording
 from .publication import COVER_FORMATS, COVER_NAME, cover_revision, current_cover, format_cover, publication_package
 from .recording import UploadTooLarge
 from .scenarios import ACTIVE_SCENARIOS, DEFAULT_SCENARIO
@@ -120,7 +120,8 @@ def bind_handler(jobs, static, model_provider, douyin=None, preview_pool=None):
             parts = url.path.strip("/").split("/")
             if method == "GET":
                 if parts == ["api","skills"]:
-                    return self.json(200, {"skills": films.lib.list(), "projects": films.list()})
+                    return self.json(200, {"skills": films.lib.list(), "projects": films.list(),
+                                           "fframesAvailable": film_fframes.available(), "rustAvailable": film_rust.available()})
                 if len(parts)==5 and parts[:2]==["api","skills"] and parts[4]=="export":
                     return self.send_file(films.lib.export(parts[2],int(parts[3])), True, parts[2]+".zip")
                 if parts == ["api","films"]:
@@ -143,6 +144,8 @@ def bind_handler(jobs, static, model_provider, douyin=None, preview_pool=None):
                     return self.send_file(path, url.query == "download=1", download_name=parts[3])
                 if len(parts)==3 and parts[:2]==["api","films"]:
                     return self.json(200, films.detail(parts[2]))
+                if len(parts) == 5 and parts[:2] == ["api", "films"] and parts[3] == "rust":
+                    return self.send_file(films.rust_source(parts[2], parts[4]), True, "scene-" + parts[4] + ".rs")
                 if len(parts)==5 and parts[:2]==["api","films"] and parts[3] in ("clips","exports"):
                     if not re.fullmatch(r"[a-zA-Z0-9_-]+\.(mp4|jpg|png|srt|json)",parts[4]):
                         raise FileNotFoundError

@@ -12,6 +12,13 @@ def compact(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
+def drawing_spec(p):
+    # Renderer choice must not change the director or painter's input and receipts.
+    if p.get("boardProtocol") in ("fframes-1", "fframes-2"):
+        return p["spec"]
+    return {key: value for key, value in p["spec"].items() if key != "renderEngine"}
+
+
 def plan_prompt(p, frames, doc, *, independent=False):
     fps = p["spec"]["fps"]
     rows = [[i, round(frame / fps, 3), line["text"]]
@@ -20,7 +27,7 @@ def plan_prompt(p, frames, doc, *, independent=False):
     direction = ("可以用独立布景切换推进叙事；每镜一个主要事件。同一观点内按语义换场，不要在同一画面堆放所有事物。"
                  if independent else "用景别、焦点、角色和道具的变化推进。")
     directed = independent and p.get("motionDesign") == 1
-    limit = "最多含 5 条字幕" if directed else "可含任意多个子镜头"
+    limit = "最多含 5 条字幕" if directed or p.get("boardProtocol") == "rust-1" else "可含任意多个子镜头"
     beat = ',"beat":[3,"铲斗","从右上探入","挖起泥土向左翻出","停"]' if directed else ""
     return f"""阅读完整已确认口播，调用 plan_storyboard，先当导演规划全片，暂不绘图。
 按完整观点、事件、叙事转折和可共用的场景决定分镜边界、时长和数量。一个分镜是一次绘制、连续演出的单元，{limit}。
@@ -29,7 +36,7 @@ def plan_prompt(p, frames, doc, *, independent=False):
 字幕换行、口头停顿、固定秒数、参考片的镜数都不决定分镜边界。不要机械逐句建分镜，也不要为凑时长拆开观点。
 返回 {{"bible":"全片统一的角色外观、道具ID、色板、构图、材质、动作与衔接规则，供后续独立绘制","boards":[{{"start":1,"end":5,"title":"本段观点","action":"具体场景、动作推进和结束状态"{beat}}}]}}。
 start 和 end 是包含首尾的字幕编号，必须从 1 连续覆盖到 {len(rows)}，不重不漏。只给范围，不重复原稿。
-用户要求 {p['brief']}。规格 {p['spec']}。风格参考（仅提取视觉规范）{doc}
+用户要求 {p['brief']}。规格 {drawing_spec(p)}。风格参考（仅提取视觉规范）{doc}
 成片共 {sum(frames) / fps:.3f} 秒，以下是 [字幕编号,成片起始秒,原文]：
 {compact(rows)}"""
 
@@ -71,9 +78,23 @@ def outline(groups):
     return [{k: g[k] for k in ("title", "action", "start", "end", "duration", "beat") if k in g} for g in groups]
 
 
+def drawing_style(snapshot, name, number):
+    """Keep the selected version's visual rules with each independent layer request."""
+    guide = snapshot / "references/style.md"
+    rules = (guide if guide.is_file() else snapshot / "SKILL.md").read_text(encoding="utf-8-sig")
+    # Reference-derived styles split the script, visuals and audio into sections.
+    # Do not repeat the script or the full reference catalogue for every shot.
+    sections = rules.split("\n## ")
+    visual = [section for section in sections if section.startswith(
+        ("画风", "画面", "配色", "分镜与构图", "动画与剪辑", "动作和叙事", "标题与字幕", "手动校正"))]
+    excerpt = "\n".join(part[:800] for part in visual) if visual else rules[:2400]
+    return (f"锁定的制作风格《{name}》v{number}。以下仅作视觉参考，沿用色板、构图和动作节奏。"
+            f"以本镜的图层格式和已确认文案为准。\n{excerpt}\n")
+
+
 def drawing_prompt(p, bible, groups, index):
     group = groups[index]
-    context = dict(spec=p["spec"], brief=p["brief"], bible=bible, board=group,
+    context = dict(spec=drawing_spec(p), brief=p["brief"], bible=bible, board=group,
                    previous=groups[index - 1]["action"] if index else "",
                    following=groups[index + 1]["action"] if index + 1 < len(groups) else "")
     return f"""调用 write_storyboard，一次绘制第 {index + 1}/{len(groups)} 个分镜，共用一套可编辑图层。

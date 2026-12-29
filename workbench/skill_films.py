@@ -12,7 +12,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed
 from copy import deepcopy
 from pathlib import Path
 
-from . import film_board, film_motion, film_previews, film_sound, film_speech, gouache_board, skill_session
+from . import film_board, film_fframes, film_motion, film_previews, film_rust, film_sound, film_speech, gouache_board, skill_session
 from . import film_transcript as speech
 from . import skill_agent as agent
 from . import skill_engine as engine
@@ -64,6 +64,29 @@ def unresolved(folder, p):
     return [key for key in pending_calls(p) if not (folder / "calls" / key).is_file()]
 
 
+def select_renderer(spec, choice):
+    check(choice in ("default", "fframes"), "未知的渲染引擎")
+    if choice == "fframes":
+        film_fframes.require()
+        spec["renderEngine"] = choice
+    else:
+        spec.pop("renderEngine", None)
+
+
+def select_protocol(p):
+    # Keep local samples and authorized script adapters on their existing paths.
+    if film_fframes.selected(p["spec"]) and p["model"] and p["engine"] != "javascript":
+        film_rust.require()
+        if p.get("boardProtocol") != "rust-1":
+            p["defaultProtocol"] = p.get("boardProtocol")
+            p["boardProtocol"] = "rust-1"
+    elif p.get("boardProtocol") == "rust-1":
+        previous = p.pop("defaultProtocol", None)
+        p.pop("boardProtocol")
+        if previous:
+            p["boardProtocol"] = previous
+
+
 def validate(shots, spec):
     check(isinstance(shots, list) and 1 <= len(shots) <= 500, "需要 1 到 500 个镜头")
     seen = set()
@@ -81,6 +104,9 @@ def validate(shots, spec):
         check(0.25 <= float(s["duration"]) <= maximum, f"时长须为 0.25–{maximum} 秒")
         s["duration"] = round(float(s["duration"]) * fps) / fps
         objects = s["objects"]
+        if "language" in s:
+            check(s["language"] == "rust" and "program" in s and film_fframes.selected(spec),
+                  "Rust 绘图程序仅适用于 FFrames")
         if "program" in s:
             check(s["scene"] == "layers" and s.get("cinema") and
                   s.get("canvas") == [spec["width"], spec["height"]] and
@@ -91,6 +117,10 @@ def validate(shots, spec):
                 "必须保留独立背景、主体和字幕")
         else:
             check(not any(o["shape"] == "paint" for o in objects), "缺少绘图程序")
+        if film_fframes.selected(spec) and not s.get("program") and not film_fframes.native_art(s):
+            check(s["scene"] == "layers" and all(
+                o["shape"] in film_fframes.SHAPES or o["shape"] in ("text", "asset") or o["id"] == "caption"
+                for o in objects), "FFrames 仅支持矢量分镜与外部素材")
         ids = set()
         parents = {}
         for o in objects:
@@ -362,6 +392,15 @@ class Films:
             raise FileNotFoundError
         return film_speech.audition(self.folder(key), p)
 
+    def rust_source(self, key, shot_id):
+        p = self.get(key)
+        shot = next((s for s in p["shots"] if s["id"] == shot_id and s.get("language") == "rust"), None)
+        if not shot:
+            raise FileNotFoundError
+        folder = self.folder(key)
+        engine.skill_canvas.source(folder, shot["program"], "rust")
+        return folder / "programs" / (shot["program"] + ".rs")
+
     def detail(self, key):
         p = self.get(key)
         if p["stage"] in RENDER_STAGES:
@@ -387,6 +426,7 @@ class Films:
             p["publication"] = dict(self.cover_info(p), coverFormats=COVER_FORMATS, video=p["spec"],
                                     frames=list(cover_frames(p).values()))
         return dict(p, stageProgress=self.progress(p), needsCharge=needs_charge,
+                    fframesAvailable=film_fframes.available(), rustAvailable=film_rust.available(),
                     boardPreviews=gallery.get("boards", []), boardReel=gallery.get("reel"))
 
     def summaries(self):
@@ -602,6 +642,7 @@ class Films:
         check(not native or ratio == "9:16", "水粉原生引擎支持竖屏 9:16，请调整画幅或更换 Skill")
         width, height = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}[ratio]
         spec = {"fps": fps, "width": width, "height": height}
+        select_renderer(spec, d.get("renderEngine", "default"))
         allowed = d.get("model") is True or "model" in v["grants"]
         if sample and quality != "fine" and d.get("model") is False:
             allowed = False
@@ -610,6 +651,8 @@ class Films:
             or ((sample or (adapter and text and d.get("kind", "script") == "script")) and quality != "fine"),
             "需要授权将本次内容、Skill 规则和审核帧发送至配置的模型",
         )
+        if film_fframes.selected(spec) and allowed and not adapter:
+            film_rust.require()
         attempts = int(d.get("attempts", 3))
         check(0 <= attempts <= 10, "修复次数无效")
         folder = self.folder(uid())
@@ -686,6 +729,7 @@ class Films:
             p.update(voiceConfig=config, speechTiming=film_speech.PACING)
         if v["engine"] == "layers" and (key != "free" or d.get("creativeAgent") is True):
             p["boardProtocol"] = "canvas-1"
+        select_protocol(p)
         if (
             v.get("baseline")
             and key != "free"
@@ -978,6 +1022,8 @@ class Films:
                 p["compactDrawing"] = True
             self.update(p, boardProtocol="gouache-2" if native else "layers-1")
         gouache = p["boardProtocol"] == "gouache-2"
+        style = (film_board.drawing_style(snapshot, p["skillName"], p["number"])
+                 if p["boardProtocol"] == "fframes-2" else "")
         asset = refs[-1:] if p.get("asset") else []
         if gouache:
             doc, pictures = gouache_board.director(snapshot, doc, refs)
@@ -1042,7 +1088,7 @@ class Films:
             if gouache:
                 prompt, pictures = gouache_board.drawing(snapshot, p, bible, groups, index)
             else:
-                prompt, pictures = film_board.drawing_prompt(p, bible, groups, index), []
+                prompt, pictures = style + film_board.drawing_prompt(p, bible, groups, index), []
             key = request_keys[index] = hashlib.sha256(prompt.encode()).hexdigest()
             with LOCK:
                 # A paused project may already have a pending correction from the old gate.
@@ -1167,7 +1213,13 @@ class Films:
                     raise Interrupted from exc
             if not writing:
                 self.review(p, "article")
-        creative = p.get("boardProtocol") == "canvas-1"
+        vector = film_fframes.selected(p["spec"])
+        if vector:
+            film_fframes.require()
+        if p.get("boardProtocol") == "rust-1":
+            film_rust.require()
+            check(vector and p["model"], "Rust 分镜需要选择 FFrames 并授权模型")
+        creative = p.get("boardProtocol") in ("canvas-1", "rust-1")
         session = skill_session.Session(self, p) if creative else None
         if p["shots"] and not p["message"]:
             # Editing, resuming or reexporting an existing board needs no
@@ -1229,12 +1281,16 @@ class Films:
         if not p["shots"]:
             frames = voice_frames(p, p["speed"]) if p.get("timedVoice") else None
             narration = self.narration(p, folder)
-            progressive = bool((narration or p.get("motionDesign")) and not p["trial"] and not session)
-            if progressive and self.preview_pool:
+            legacy_vector = p.get("boardProtocol") in ("fframes-1", "fframes-2")
+            progressive = legacy_vector or bool((narration or p.get("motionDesign")) and not p["trial"] and not session)
+            if progressive and not vector and self.preview_pool:
                 # Hide the cold native compiler start behind voice and direction.
                 self.preview_pool.submit(engine.compile_engine, folder, cinema=True)
             if narration:
                 self.prepare_voice(p, folder, narration)
+            if legacy_vector:
+                # Preserve the exact request for projects created with the vector-only adapter.
+                doc += "\n采用 FFrames 矢量分镜，提炼参考风格的色板、构图与节奏，用可编辑几何图层表达主体与动作。"
             if p.get("asset"):
                 refs.append(agent.jpeg(folder / "assets" / p["asset"]))
             recorded = frames is not None and p["engine"] != "javascript" and not p["sample"]
@@ -1254,11 +1310,11 @@ class Films:
             else:
                 prompt = (
                     agent.DRAW
-                    + f" 项目规格 {p['spec']}。本次创意 {p['text'][:3000]}，补充要求 {p['brief']}。确认文案 {json.dumps(p['script'], ensure_ascii=False)}。Skill {doc}"
+                    + f" 项目规格 {film_board.drawing_spec(p)}。本次创意 {p['text'][:3000]}，补充要求 {p['brief']}。确认文案 {json.dumps(p['script'], ensure_ascii=False)}。Skill {doc}"
                 )
                 if p["engine"] == "javascript":
                     self.log(p, "运行授权的 scripts/vidflow.js")
-                    board = agent.run_adapter(folder, p["script"], p["spec"], p["brief"])
+                    board = agent.run_adapter(folder, p["script"], film_board.drawing_spec(p), p["brief"])
                 else:
                     if p.get("boardError"):
                         prompt += " 上次输出无法执行，请重新编写并修正以下问题 " + p["boardError"]
@@ -1307,7 +1363,7 @@ class Films:
         self.review(p, "board")
 
     def preflight(self, p, folder):
-        if p["engine"] != "gouache" or p["trial"] or not p["shots"]:
+        if p["engine"] != "gouache" or p["trial"] or not p["shots"] or p.get("boardProtocol") in ("fframes-1", "fframes-2", "rust-1"):
             return
         shots, spec = p["shots"], p["spec"]
         blocked = p.get("blockedMotion", {})
@@ -1435,8 +1491,10 @@ class Films:
         if p["trial"]:
             check(9.999 <= sum(s["duration"] for s in p["shots"]) <= 15.001, "试片时长须为 10–15 秒")
         self.log(p, "准备独立绘图环境")
-        src = None if all(s.get("program") for s in p["shots"]) else engine.compile_engine(
-            folder, cinema=any("cinema" in s for s in p["shots"]))
+        src = None
+        if any(not s.get("program") and (not film_fframes.selected(p["spec"]) or film_fframes.native_art(s))
+               for s in p["shots"]):
+            src = engine.compile_engine(folder, cinema=any("cinema" in s for s in p["shots"]))
         clips = self.clips(p, folder, src)
         with tempfile.TemporaryDirectory(dir=folder) as temp:
             tmp = Path(temp)
@@ -1457,7 +1515,7 @@ class Films:
                 role = "auditor" if p["quality"] == "fine" else "agent"
                 if role == "auditor":
                     self.call(p, "probe", "独立审核能力检测", role=role)
-                if p.get("boardProtocol") == "canvas-1":
+                if p.get("boardProtocol") in ("canvas-1", "rust-1"):
                     session = skill_session.Session(self, p)
                     doc = session.context
                     _, refs = session.refs.collect(session.refs.defaults)
@@ -1471,7 +1529,7 @@ class Films:
                         '返回 {"blocking":false,"issues":[{"shot":"id","time":0,"evidence":"依据","advice":"修改建议"}]}。'
                         f"要求 {p['text'][:2000]} 文案 {p['script']} 技术检查 {report['shots'][n : n + 8]} 前{len(refs)}张为参考，后续为对应镜头。Skill {doc}"
                     )
-                    if p.get("boardProtocol") == "canvas-1":
+                    if p.get("boardProtocol") in ("canvas-1", "rust-1"):
                         review = session.ask("review_film", prompt.removesuffix(doc), session.refs.defaults,
                                              frames[n:n+8], role)
                     else:
@@ -1516,6 +1574,8 @@ class Films:
         item = {
             "project": p["id"],
             "passed": passed,
+            "renderEngine": p["spec"].get("renderEngine", "default"),
+            **({"language": "rust"} if p.get("boardProtocol") == "rust-1" else {}),
             "at": time.time(),
             "error": p["error"],
             "revision": p["revision"],
@@ -1600,7 +1660,7 @@ class Films:
                             try:
                                 repaired = deepcopy(p["shots"])
                                 request = error + f" 修复尝试 {count + 1}"
-                                if p.get("boardProtocol") == "canvas-1":
+                                if p.get("boardProtocol") in ("canvas-1", "rust-1"):
                                     session = skill_session.Session(self, p)
                                     targets = [s for s in repaired if s["id"] in error]
                                     check(targets, "缺少待修复分镜编号")
@@ -1735,6 +1795,10 @@ class Films:
                 return p
             elif act in ("script", "save_script", "preview_speech", "full_speech"):
                 check(p.get("review") == "script" and p["status"] == "review", "文案已确认")
+                if "renderEngine" in d:
+                    check(not p["shots"] and not p.get("boardProgress"), "已有分镜，无法更换渲染引擎")
+                    select_renderer(p["spec"], d["renderEngine"])
+                    select_protocol(p)
                 synthetic = inline_speech(p)
                 check(synthetic or act in ("script", "save_script"), "当前无法生成配音")
                 if "voiceEnhanced" in d:
@@ -1784,9 +1848,9 @@ class Films:
                 if act == "edit":
                     shots = d.get("shots", p["shots"])
                     validate(shots, p["spec"])
-                    programs = {s.get("program") for s in p["shots"]}
+                    programs = {(s.get("language"), s.get("program")) for s in p["shots"]}
                     for s in shots:
-                        check(s.get("program") in programs, "编辑不能切换到未确认的绘图程序")
+                        check((s.get("language"), s.get("program")) in programs, "编辑不能切换到未确认的绘图程序")
                         for o in s["objects"]:
                             if o.get("asset") and not (folder / "assets" / o["asset"]).exists():
                                 self.attach(folder, o["asset"])

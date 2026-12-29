@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "python3 -m workbench.frontend",
+    "build:fframes": "PATH=\"$PATH:$HOME/.cargo/bin\" cargo build --locked --release --manifest-path workbench/fframes/Cargo.toml",
     "workbench": "python3 -m workbench.server",
     "workbench:dashscope": "VIDEO_FACTORY_PI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1 VIDEO_FACTORY_PI_MODEL=qwen-plus VIDEO_FACTORY_PI_KEY_FILE=\"$HOME/.config/video-factory/dashscope.key\" python3 -m workbench.server"
   },

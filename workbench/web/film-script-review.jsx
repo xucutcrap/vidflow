@@ -2,7 +2,7 @@ import React, {memo, useEffect, useRef, useState} from 'react';
 import {FilmReadings, spokenLine} from './film-readings';
 import {TranscriptCorrection} from './transcript-correction';
 import {Icon, ModelSettingsLink, SkeletonLines} from './ui';
-import {ArticleDurationHint, Pick, validArticleSeconds, VoiceChoice, VoicePicker, voiceSpeeds} from './skill-library';
+import {ArticleDurationHint, Pick, RenderEnginePicker, validArticleSeconds, VoiceChoice, VoicePicker, voiceSpeeds} from './skill-library';
 import {Modal, Popover} from 'antd';
 
 function ArticleSource({p, busy, act}) {
@@ -273,6 +273,13 @@ export function FilmScriptReview({p, busy, error, act, onVoiceSettings}) {
     } catch {}
     return null;
   });
+  const canChooseEngine = !p.shots?.length && !p.boardProgress;
+  const savedEngine = p.spec?.renderEngine || 'default';
+  const [engineEdit, setEngine] = useState(draft?.renderEngine ?? null);
+  const renderEngine = engineEdit ?? savedEngine;
+  const enginePicker = canChooseEngine && <RenderEnginePicker value={renderEngine} disabled={busy}
+    available={p.fframesAvailable} rustAvailable={p.rustAvailable} local={p.model === false}
+    adapter={p.engine === 'javascript'} onChange={value => {setEngine(value); setSaved(false);}}/>;
   const [edits, setLines] = useState(draft?.lines ?? null);
   const [speedEdit, setSpeed] = useState(draft?.speed ?? null);
   const speed = speedEdit ?? p.speed;
@@ -312,7 +319,7 @@ export function FilmScriptReview({p, busy, error, act, onVoiceSettings}) {
   }, [p.script, p.speed, recorded, full]);
   const speechLength = full ? offsets.at(-1) + end.duration * p.speed : p.script[0].duration * p.speed;
   const playbackDuration = recorded ? duration : speechLength;
-  const dirty = changed.length > 0 || speedChanged || voiceChanged || readingsChanged;
+  const dirty = changed.length > 0 || speedChanged || voiceChanged || readingsChanged || renderEngine !== savedEngine;
   const empty = lines.findIndex(line => !line.trim());
   const target = empty >= 0 ? empty : changed.find(i => i > current) ?? changed[0];
   const term = query.trim().toLowerCase();
@@ -335,14 +342,14 @@ export function FilmScriptReview({p, busy, error, act, onVoiceSettings}) {
   useEffect(() => { if (selected != null) { setCurrent(selected); reveal(selected); } }, [selected]);
   useEffect(() => {
     try {
-      if (dirty) sessionStorage.setItem(draftKey, JSON.stringify({generation: p.generation, lines, speed, voiceEnhanced, tone, pronunciations}));
+      if (dirty) sessionStorage.setItem(draftKey, JSON.stringify({generation: p.generation, lines, speed, voiceEnhanced, tone, pronunciations, renderEngine}));
       else sessionStorage.removeItem(draftKey);
     } catch {}
     if (!dirty) return;
     const warn = event => {event.preventDefault(); event.returnValue = '';};
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, lines, speed, voiceEnhanced, tone, pronunciations, draftKey, p.generation]);
+  }, [dirty, lines, speed, voiceEnhanced, tone, pronunciations, renderEngine, draftKey, p.generation]);
   const change = React.useCallback((i, value) => {
     setLines(old => (old || initial).map((line, j) => j === i ? value : line));
     setSaved(false);
@@ -373,9 +380,11 @@ export function FilmScriptReview({p, busy, error, act, onVoiceSettings}) {
     audio.current?.pause();
     if (!await act(action || (saveOnly ? 'save_script' : 'script'), {
       ...(synth ? {voice: tone, pronunciations} : {}),
+      ...(canChooseEngine ? {renderEngine} : {}),
       lines: values, ...(speedChanged ? {speed} : {}), ...(voiceChanged ? {voiceEnhanced} : {}),
     })) return false;
     try { sessionStorage.removeItem(draftKey); } catch {}
+    setEngine(null);
     setLines(null);
     setSpeed(null);
     setVoiceEdit(null);
@@ -425,7 +434,7 @@ export function FilmScriptReview({p, busy, error, act, onVoiceSettings}) {
             disabled={busy} title={'定位到第 ' + (target + 1) + ' 段'} onClick={() => focusLine(target)}>
             {status}<span>{empty < 0 && changed.length > 1 ? '下一处' : '定位'}</span>
           </button> : <span className={'wb-align-pill ' + (dirty ? 'is-dirty' : saved ? 'is-ok' : '')}
-            role="status">{readingsChanged ? '读音未保存' : voiceChanged ? '声音设置未保存' : speedChanged ? '语速未保存' : saved ? '草稿已保存' : '待确认文案'}</span>}
+            role="status">{readingsChanged ? '读音未保存' : voiceChanged ? '声音设置未保存' : speedChanged ? '语速未保存' : renderEngine !== savedEngine ? '渲染引擎未保存' : saved ? '草稿已保存' : '待确认文案'}</span>}
         </header>
         {error && <p className="inline-error" role="alert">{error}</p>}
         <div className="wb-transcript-review" data-recorded={!!offsets.length}>
@@ -470,10 +479,12 @@ export function FilmScriptReview({p, busy, error, act, onVoiceSettings}) {
             : '点击下方“生成试听”合成首句。百炼按合成内容计费，调速和增强在本机完成。'}</p>
           {p.speechJob === 'full' && <button className="secondary" onClick={() => act('pause')}>停止合成并保留已完成的配音</button>}
         </>}
+        {enginePicker}
         {article && <details className="film-rewrite"><summary>重新生成口播稿</summary>
           <ScriptSettings {...{p, busy, act, dirty}}/></details>}
       </aside> : <aside className="wb-pane wb-pane-right wb-voice-audio-pane">
         <header className="wb-pane-header"><h2 className="wb-pane-title">{recorded ? '试听录音' : '文案信息'}</h2></header>
+        {enginePicker}
         {recorded && <VoicePlayer ref={audio} id={p.id} duration={duration} {...controls} onPosition={position}/>}
         <div className="wb-pane-header"><span className="wb-pane-title">当前段落</span>
           <span className="wb-transcript-count">第 {current + 1} 段</span></div>

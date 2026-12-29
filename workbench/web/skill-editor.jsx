@@ -532,6 +532,7 @@ function Project({p, act, busy, onLibrary, error, fail, imageService, onOpenMode
                 {p.skillName} · v{p.number}
               </button>
               <small>
+                {p.boardProtocol === 'rust-1' ? 'FFrames · Rust · ' : p.spec.renderEngine === 'fframes' && 'FFrames · '}
                 {!render && videoSpec(p.spec) + ' · '}
                 {p.mode === 'auto' ? '全自动' : '分阶段审核'} ·{' '}
                 {{quick: '快速', standard: '标准', fine: '精细'}[p.quality]} · 旁白 {p.speed} 倍
@@ -621,6 +622,8 @@ function Project({p, act, busy, onLibrary, error, fail, imageService, onOpenMode
                 : '在画面上点选或拖动对象'}
             </small>}
             <span className="sk-space" />
+            {!building && shot?.language === 'rust' && <a className="secondary wb-btn-sm"
+              href={`/api/films/${p.id}/rust/${shot.id}`} download>下载本镜 Rust 源码</a>}
             {building && preview?.file && <a className="secondary wb-btn-sm"
               href={fileURL(p.id, preview.file, 'clips') + '?download=1'} download>下载本镜</a>}
             {(storyboard || shot) && <>

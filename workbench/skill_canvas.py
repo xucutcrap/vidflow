@@ -9,32 +9,39 @@ import tempfile
 import threading
 from pathlib import Path
 
+from . import film_fframes, film_rust
 from .skill_library import check, ident, read, uid
 
 WORKER = Path(__file__).with_name("skill_painter.py")
 VERSION = hashlib.sha256(WORKER.read_bytes()).hexdigest()[:16]
 
 
-def source(root, key):
+def version(shot):
+    return film_rust.VERSION if shot.get("language") == "rust" else VERSION
+
+
+def source(root, key, language="python"):
     check(
         isinstance(key, str) and re.fullmatch("[a-f0-9]{64}", key), "绘图程序编号无效"
     )
-    path = root / "programs" / (key + ".py")
+    path = root / "programs" / (key + (".rs" if language == "rust" else ".py"))
     code = path.read_bytes()
     check(hashlib.sha256(code).hexdigest() == key, "绘图程序发生变化，已停止渲染")
     return code.decode()
 
 
-def store(root, code):
+def store(root, code, language="python"):
     check(
         isinstance(code, str) and 0 < len(code) <= 120000,
-        "请提交完整的 Python 绘图程序",
+        f"请提交完整的 {language} 绘图程序",
     )
+    if language == "rust":
+        check(re.search(r"\bpub\s+fn\s+paint\s*\(", code), "请提交 pub fn paint 的完整 Rust 源码")
     body = code.encode()
     key = hashlib.sha256(body).hexdigest()
     folder = root / "programs"
     folder.mkdir(exist_ok=True)
-    path = folder / (key + ".py")
+    path = folder / (key + (".rs" if language == "rust" else ".py"))
     if not path.exists():
         tmp = folder / (uid() + ".tmp")
         tmp.write_bytes(body)
@@ -42,7 +49,7 @@ def store(root, code):
     return key
 
 
-def assemble(root, spec, group, result):
+def assemble(root, spec, group, result, language="python"):
     from . import skill_engine as engine
 
     width, height = spec["width"], spec["height"]
@@ -114,7 +121,8 @@ def assemble(root, spec, group, result):
     return {
         "id": uid(),
         "scene": "layers",
-        "program": store(root, result["code"]),
+        "program": store(root, result["code"], language),
+        **({"language": "rust"} if language == "rust" else {}),
         "canvas": [width, height],
         "camera": cinema[0]["camera"],
         "cinema": cinema,
@@ -138,9 +146,16 @@ def encode(root, folder, shot, spec, args):
         if "script" in manifest.get("grants", [])
         else None
     )
+    composite = film_fframes.selected(spec)
+    art = shot
+    if composite:
+        # Keep the original paint program and cue boundaries. FFrames performs
+        # the camera transform and draws captions outside the sandbox.
+        art = film_fframes.without_caption(shot)
+        art["cinema"] = [dict(cut, camera="停", zoom=1) for cut in shot["cinema"]]
     payload = {
         "code": source(root, shot["program"]),
-        "shot": shot,
+        "shot": art,
         "spec": spec,
         "package": package,
     }
@@ -159,15 +174,27 @@ def encode(root, folder, shot, spec, args):
             timer = threading.Timer(min(480, 30 + shot["duration"] * 8), worker.kill)
             timer.start()
             try:
-                encoded = sp.run(
-                    args,
-                    cwd=folder,
-                    stdin=worker.stdout,
-                    stdout=sp.DEVNULL,
-                    stderr=sp.PIPE,
-                    timeout=500,
-                    check=False,
-                )
+                encoded = None
+                if composite:
+                    frames = round(shot["duration"] * spec["fps"])
+                    try:
+                        film_fframes.encode(folder, shot, spec, range(frames), args, painting=worker.stdout)
+                    except ValueError as exc:
+                        # Keep actionable painter errors for the existing repair loop.
+                        if errors.tell():
+                            errors.seek(max(0, errors.tell() - 1100))
+                            raise ValueError("隔离绘制失败 " + errors.read(1100).decode(errors="replace")) from exc
+                        raise
+                else:
+                    encoded = sp.run(
+                        args,
+                        cwd=folder,
+                        stdin=worker.stdout,
+                        stdout=sp.DEVNULL,
+                        stderr=sp.PIPE,
+                        timeout=500,
+                        check=False,
+                    )
                 worker.stdout.close()
                 status = worker.wait(timeout=5)
             finally:
@@ -177,11 +204,11 @@ def encode(root, folder, shot, spec, args):
             errors.seek(max(0, errors.tell() - 1100))
             message = errors.read(1100).decode(errors="replace")
             check(
-                status == 0 and encoded.returncode == 0,
+                status == 0 and (encoded is None or encoded.returncode == 0),
                 "隔离绘制失败 "
                 + (
                     message
-                    or encoded.stderr.decode(errors="replace")[-500:]
+                    or (encoded and encoded.stderr.decode(errors="replace")[-500:])
                     or "执行超时"
                 ),
             )
