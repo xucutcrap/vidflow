@@ -16,6 +16,7 @@ export function ModelSettingsLink({label, model, onClick}) {
 }
 
 const paths = {
+  image: <><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 5-6 4 5"/></>,
   volume: <path d="M3 9h4l5-4v14l-5-4H3ZM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>,
   muted: <path d="M3 9h4l5-4v14l-5-4H3Zm13 1 5 5m0-5-5 5"/>,
   maximize: <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>,

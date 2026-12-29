@@ -733,6 +733,7 @@ function App() {
             {activeView === 'usage' && <UsagePage paused={!!bill}/>}
             {activeView === 'styles' && <SkillLibrary onUse={useLibraryStyle} onOpen={openFilm} profiles={referenceProfiles} initial={libraryId}/>}
             {activeView.startsWith('film/') && <SkillEditor key={activeView} id={activeView.split('/')[1]} onLibrary={openLibrary}
+              imageService={moduleProviders.cover} onOpenModelSettings={() => setModelSettingsOpen('cover')}
               onVoiceSettings={modelProps.openVoiceSettings}/>}
             {activeView === 'history' && <HistoryView
               jobs={jobs} listState={listState} hasInput={!!(idea.trim() || movie || audio || scriptText.trim() || sourceText.trim() || url.trim() || visual.referenceId || visual.stylePresetId)}

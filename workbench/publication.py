@@ -65,29 +65,29 @@ def format_cover(folder, style):
     return folder / f"cover-{style}.jpg"
 
 
-def cover_revision(folder, path):
+def cover_revision(folder, path, video=None):
     try:
         revision = path.stat().st_mtime_ns
-        if revision >= (folder / "final.mp4").stat().st_mtime_ns:
+        if revision >= (video or folder / "final.mp4").stat().st_mtime_ns:
             return revision
     except FileNotFoundError:
         pass
     return None
 
 
-def cover_status(folder):
+def cover_status(folder, video=None):
     variants = {}
     latest = None
     for style in COVER_FORMATS:
         path = format_cover(folder, style)
-        revision = cover_revision(folder, path)
+        revision = cover_revision(folder, path, video)
         if revision is not None:
             variants[style] = str(revision)
             if latest is None or revision > latest[0]:
                 latest = (revision, path, style)
     for name in (CUSTOM_COVER_NAME, COVER_NAME) if latest is None else ():
         path = folder / name
-        revision = cover_revision(folder, path)
+        revision = cover_revision(folder, path, video)
         if revision is not None:
             latest = (revision, path, None)
             break

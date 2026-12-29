@@ -1,7 +1,9 @@
-"""Run the workbench on loopback with a small same-origin HTTP API."""
+"""Run the workbench on loopback and an optional private LAN address with a small same-origin HTTP API."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import fcntl
+from ipaddress import IPv4Address
+from threading import Thread
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -108,7 +110,11 @@ def bind_handler(jobs, static, model_provider, douyin=None, preview_pool=None):
 
         def dispatch(self, method):
             host = self.headers.get("Host")
-            if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"):
+            address, port = self.server.server_address[:2]
+            allowed = {f"{address}:{port}"}
+            if address == "127.0.0.1":
+                allowed.add(f"localhost:{port}")
+            if host not in allowed:
                 return self.json(403, {"error": "请从本机工作台访问。"})
             url = urlsplit(self.path)
             parts = url.path.strip("/").split("/")
@@ -131,8 +137,10 @@ def bind_handler(jobs, static, model_provider, douyin=None, preview_pool=None):
                         raise ValueError("请选择原声或增强版")
                     enhanced = None if version is None else version == "enhanced"
                     return self.send_file(films.review_audio(parts[2], enhanced, sample=options.get("sample") == ["1"]))
-                if len(parts) == 4 and parts[:2] == ["api", "films"] and parts[3] == "cover.jpg":
-                    return self.send_file(films.cover(parts[2]))
+                if (len(parts) == 4 and parts[:2] == ["api", "films"]
+                        and (parts[3] == COVER_NAME or parts[3] in COVER_FILES)):
+                    path = films.cover(parts[2], COVER_FILES.get(parts[3]))
+                    return self.send_file(path, url.query == "download=1", download_name=parts[3])
                 if len(parts)==3 and parts[:2]==["api","films"]:
                     return self.json(200, films.detail(parts[2]))
                 if len(parts)==5 and parts[:2]==["api","films"] and parts[3] in ("clips","exports"):
@@ -333,13 +341,13 @@ def bind_handler(jobs, static, model_provider, douyin=None, preview_pool=None):
                 if self.headers.get("Origin") not in (None, f"http://{host}") or self.headers.get_content_type() != "application/json":
                     return self.json(403, {"error": "请从工作台提交操作。"})
                 length = int(self.headers.get("Content-Length", 0))
-                cover_request = len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "cover"
+                cover_request = len(parts) == 4 and parts[:2] in (["api", "jobs"], ["api", "films"]) and parts[3] == "cover"
                 analysis_request = (len(parts) == 6 and parts[:3] == ["api", "douyin", "downloads"]
                                     and parts[4] == "analysis" and parts[5] in ("refine", "rewrite"))
                 limit = (
-                    8000000 if parts[:2] in (["api","films"],["api","skills"])
+                    MAX_REQUEST_BYTES if cover_request
+                    else 8000000 if parts[:2] in (["api","films"],["api","skills"])
                     else 2_000_000 if parts[:2] == ["api", "model-settings"]
-                    else MAX_REQUEST_BYTES if cover_request
                     else 8_000_000 if parts == ["api", "jobs"] or (len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] in ("actions", "draft", "alignment"))
                     else 1_000_000 if parts[:2] == ["api", "projects"]
                     else 1_000_000 if parts[:2] == ["api", "tutorials"]
@@ -353,6 +361,10 @@ def bind_handler(jobs, static, model_provider, douyin=None, preview_pool=None):
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict):
                     raise ValueError("请求数据格式错误。")
+                if cover_request:
+                    if parts[1] == "films":
+                        return self.json(200, films.design_cover(parts[2], data, jobs.ledger))
+                    return self.json(200, jobs.design_cover(parts[2], data))
                 if parts[:2] in (["api","skills"],["api","films"]):
                     try:
                         if parts==["api","skills","probe"]:
@@ -390,8 +402,6 @@ def bind_handler(jobs, static, model_provider, douyin=None, preview_pool=None):
                     return self.json(200, jobs.ledger.add_rate(data))
                 if parts == ["api", "usage", "confirm"]:
                     return self.json(200, jobs.ledger.confirm(data))
-                if cover_request:
-                    return self.json(200, jobs.design_cover(parts[2], data))
                 if parts == ["api", "model-settings", "models"]:
                     return self.json(200, model_provider.preview_models(data))
                 if parts == ["api", "model-settings"]:
@@ -485,7 +495,9 @@ def bind_handler(jobs, static, model_provider, douyin=None, preview_pool=None):
                 if self.headers.get("Origin") not in (None, f"http://{host}"):
                     return self.json(403, {"error": "请从工作台提交操作。"})
                 if len(parts) == 3 and parts[:2] == ["api", "films"]:
-                    return self.json(200, films.delete(parts[2]))
+                    result = films.delete(parts[2])
+                    jobs.ledger.safe(jobs.ledger.purge, parts[2])
+                    return self.json(200, result)
                 if len(parts) == 3 and parts[:2] == ["api", "tutorials"]:
                     return self.json(200, tutorials.delete(parts[2]))
                 if len(parts) == 3 and parts[:2] == ["api", "jobs"]:
@@ -548,11 +560,26 @@ def run(port, data, production=None):
         handler = bind_handler(jobs, static, model_provider, douyin, previews)
         with ThreadingHTTPServer(("127.0.0.1", port), handler) as server:
             print(f"VidFlow 工作台 http://127.0.0.1:{server.server_port}", flush=True)
+            lan = None
+            config = data / "lan-address"
+            if config.is_file():
+                try:
+                    address = IPv4Address(config.read_text().strip())
+                    if not address.is_private or address.is_unspecified or address.is_loopback or address.is_reserved:
+                        raise ValueError("请指定本机局域网 IPv4 地址")
+                    lan = ThreadingHTTPServer((str(address), server.server_port), handler)
+                    Thread(target=lan.serve_forever, daemon=True, name="workbench-lan").start()
+                    print(f"局域网工作台 http://{address}:{server.server_port}（无登录保护）", flush=True)
+                except (OSError, ValueError) as exc:
+                    print(f"局域网监听未启用，仍可从本机访问：{exc}", flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:
                 pass
             finally:
+                if lan is not None:
+                    lan.shutdown()
+                    lan.server_close()
                 watcher.terminate()
                 watcher.wait()
                 previews.shutdown(wait=True, cancel_futures=True)

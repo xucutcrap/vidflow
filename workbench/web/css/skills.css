@@ -208,6 +208,7 @@ img.sk-art { width: auto; aspect-ratio: 9/16; margin-inline: 5px; }
 .sk-editor { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .sk-editor > .sk-panel, .sk-editor > details { padding: 14px 18px; }
 .sk-editor > .sk-film-head { padding-block: 11px; }
+.sk-cover-button img { width: 20px; height: 20px; object-fit: cover; border-radius: 3px; }
 .sk-heading { min-width: 0; }
 .sk-heading .text-button { padding-inline: 0; }
 .sk-heading h2 { font-size: 16px; }
@@ -363,6 +364,8 @@ img.sk-art { width: auto; aspect-ratio: 9/16; margin-inline: 5px; }
   .sk-film-head .sk-heading h2, .sk-heading > .sk-line + .sk-line small, .sk-film-head .sk-status small:last-child { display: none; }
   .sk-film-head .sk-heading > .sk-line + .sk-line { margin: 0; }
   .sk-film-head .sk-heading .text-button { padding-block: 0; }
+  .sk-film-head:has(.sk-cover-button) .sk-space { display: none; }
+  .sk-film-head :is(.sk-cover-button, .sk-cover-button + a) { flex: 1 0 auto; padding-inline: 8px; }
   .sk-tools .source-type, .sk-tools h3 { margin-right: auto; }
   .sk-tools button:is(.secondary, .primary) { flex: 1 0 42%; }
   .sk-properties .sk-stack > .sk-grid:first-child .sk-field { flex-direction: column; align-items: stretch; }

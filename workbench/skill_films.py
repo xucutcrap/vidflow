@@ -16,6 +16,9 @@ from . import film_board, film_motion, film_previews, film_sound, film_speech, g
 from . import film_transcript as speech
 from . import skill_agent as agent
 from . import skill_engine as engine
+from . import usage
+from .cover_design import cover_inputs, generate_cover, image_connection
+from .publication import COVER_FORMATS, cover_status, format_cover
 from .contracts import article_url, pasted_article
 from .usage import span_ms
 from .model_provider import VOICE_CATALOG
@@ -255,6 +258,19 @@ def usage_rows(p):
     return rows
 
 
+def cover_frames(p):
+    """Select the midpoint of each rendered shot, independent of any unsaved edits."""
+    frames = {}
+    start = 0
+    for index, shot in enumerate(p["shots"], 1):
+        duration = float(shot["duration"])
+        title = shot.get("title") or shot.get("voice") or ""
+        frames[shot["id"]] = dict(kind="frame", at=start + duration / 2, id=shot["id"],
+                                  name=f"分镜 {index} · {title[:40]}")
+        start += duration
+    return frames
+
+
 class Films:
     def __init__(self, data, provider, production=None, preview_pool=None):
         self.data = Path(data).resolve()
@@ -265,6 +281,7 @@ class Films:
         self.production = production
         self.preview_pool = preview_pool
         self.guards = {}
+        self.cover_generations = set()
         for path in self.root.glob("*/project.json"):
             p = read(path)
             if p["status"] == "running":
@@ -366,6 +383,9 @@ class Films:
         if p.get("speechModel") or film_speech.can_revoice(p):
             p["readingSuggestions"] = film_speech.SUGGESTIONS
         gallery = film_previews.gallery(self.folder(key), p)
+        if p["status"] == "completed" and p["output"]:
+            p["publication"] = dict(self.cover_info(p), coverFormats=COVER_FORMATS, video=p["spec"],
+                                    frames=list(cover_frames(p).values()))
         return dict(p, stageProgress=self.progress(p), needsCharge=needs_charge,
                     boardPreviews=gallery.get("boards", []), boardReel=gallery.get("reel"))
 
@@ -376,16 +396,63 @@ class Films:
                 title += " · 试片"
             yield dict(id=p["id"], sourceTitle=title, createdAt=round(p["created"] * 1000),
                        film=True, trial=p["trial"], number=p["number"], status=p["status"],
+                       coverRevision=self.cover_info(p)["coverRevision"] if p["output"] else None,
                        filmStage=RENDER_STAGE if p["stage"] in RENDER_STAGES else p["stage"],
                        progress=self.progress(p).get("percent"),
                        stage="composition", productionMode="composition", version=p["output"] or p["revision"],
                        usage={"processing": span_ms(usage_rows(p), round(time.time() * 1000))})
 
-    def cover(self, key):
-        folder = self.folder(key) / "exports"
-        output = self.get(key)["output"]
+    def cover_paths(self, p):
+        folder = self.folder(p["id"])
+        # Re-exporting the same revision creates a new, independently named MP4.
+        return folder / "covers" / Path(p["output"]).stem, folder / "exports" / p["output"]
+
+    def cover_info(self, p):
+        return cover_status(*self.cover_paths(p))
+
+    def design_cover(self, key, data, ledger):
+        with LOCK:
+            p = self.get(key)
+            check(p["status"] == "completed" and p["output"] and p["output"] == data.get("output"),
+                  "请在当前版本的成片交付页生成封面。")
+            check(key not in self.cover_generations, "该项目的封面正在生成，请稍候。")
+            style = data.get("format")
+            check(isinstance(style, str) and style in COVER_FORMATS, "请选择抖音横版或竖版封面。")
+            covers, video = self.cover_paths(p)
+            stamp = video.stat().st_mtime_ns
+            target = format_cover(covers, style)
+            self.cover_generations.add(key)
+        try:
+            inputs = cover_inputs(data, cover_frames(p))
+            connection = image_connection(self.provider)
+            check(connection[1], "请先在模型设置中配置封面模型。")
+            narration = "\n".join(line["text"] for line in p["script"])
+            with tempfile.TemporaryDirectory(prefix="cover-", dir=self.root) as work:
+                with ledger.bind(key, "cover"), usage.track("定制封面", cause="redo" if target.exists() else "first"):
+                    generated = generate_cover(video, p["name"], narration, Path(work), inputs, connection, style)
+                with LOCK:
+                    current = self.get(key)
+                    check(current["status"] == "completed" and current["output"] == p["output"]
+                          and video.stat().st_mtime_ns == stamp, "成片已更新，请在最新版本重新生成封面。")
+                    covers.mkdir(parents=True, exist_ok=True)
+                    generated.replace(target)
+                    return self.cover_info(p)
+        finally:
+            with LOCK:
+                self.cover_generations.discard(key)
+
+    def cover(self, key, style=None):
+        p = self.get(key)
+        output = p["output"]
         if not output:
             raise FileNotFoundError
+        info = self.cover_info(p)
+        style = style or info["coverFormat"]
+        if style:
+            if style not in info["coverVariants"]:
+                raise FileNotFoundError
+            return format_cover(self.cover_paths(p)[0], style)
+        folder = self.folder(key) / "exports"
         cover = folder / Path(output).with_suffix(".jpg")
         if not cover.exists():
             with tempfile.TemporaryDirectory(dir=folder) as tmp:
@@ -399,6 +466,7 @@ class Films:
         with LOCK:
             p = self.get(key)
             guard = self.guards.get(key)
+            check(key not in self.cover_generations, "请等待封面生成完成后再删除。")
             check(p["status"] != "running" and not (guard and guard.locked()), "请等待工程停止后再删除")
             folder = self.folder(key)
             keep = None

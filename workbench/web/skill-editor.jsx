@@ -1,6 +1,7 @@
 import React, {useEffect, useState, useRef} from 'react';
 import {poll, request} from './api';
 import {Icon, SkeletonLines} from './ui';
+import {CoverDesigner} from './cover-designer';
 import {Monitor, useFilmPreview} from './film-preview';
 import {FilmReadings} from './film-readings';
 import {FilmArticleReview, FilmScriptReview} from './film-script-review';
@@ -336,7 +337,31 @@ function TrackVolume({name, channel, tracks, change, fail, busy}) {
   </div>;
 }
 
-function Project({p, act, busy, onLibrary, error, fail}) {
+function FilmCover({p, player, busy, imageService, onOpenModelSettings}) {
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const basePath = `/api/films/${p.id}`;
+  // A poll started before generation completed can still return the previous image.
+  const result = saved && saved.coverRevision > (p.publication.coverRevision || '')
+    ? {...p.publication, ...saved} : p.publication;
+  return <>
+    <button type="button" className="secondary sk-cover-button" aria-haspopup="dialog"
+      disabled={busy} onClick={() => {
+        if (player.playing) player.toggle();
+        setOpen(true);
+      }}>
+      {result.coverFormat
+        ? <img src={`${basePath}/cover.jpg?v=${result.coverRevision}`} alt=""/>
+        : <Icon name="image" size={16}/>}
+      定制封面
+    </button>
+    <CoverDesigner open={open} onClose={() => setOpen(false)} basePath={basePath}
+      source={{output: p.output}} assets={result.frames} result={result}
+      service={imageService} onGenerated={setSaved} onOpenModelSettings={onOpenModelSettings}/>
+  </>;
+}
+
+function Project({p, act, busy, onLibrary, error, fail, imageService, onOpenModelSettings}) {
   // A replay can assign new IDs to identical layers. Only carry edits over
   // when the underlying shot is unchanged, never by timeline position alone.
   const draftKey = 'video-factory.board-draft.' + p.id;
@@ -549,6 +574,7 @@ function Project({p, act, busy, onLibrary, error, fail}) {
               查看上架确认
             </button>
           )}
+          {p.publication && <FilmCover key={p.output} {...{p, player, busy, imageService, onOpenModelSettings}}/>}
           {p.output && (
             <a className="primary" href={fileURL(p.id, p.output) + '?download=1'}>
               <Icon name="download" size={16} />

@@ -13,7 +13,7 @@ from uuid import uuid4
 from . import usage
 from .evidence import IMAGE_FORMATS, INPUT_FORMATS, ingest
 from .model_provider import MODEL_ID, ModelProvider
-from .publication import COVER_FORMATS, approved_copy, video_details
+from .publication import COVER_FORMATS, video_details
 from .tls import tls_context
 
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
@@ -174,10 +174,9 @@ def request_image(connection, prompt, size, images, *, fallback_size=None, purpo
         raise CoverServiceError("图像服务未返回可用的图片数据，请检查模型与接口配置。") from None
 
 
-def generate_cover(folder, job, temporary, inputs, connection, cover_format):
+def generate_cover(video, title, narration, temporary, inputs, connection, cover_format):
     uploads, assets, notes = inputs
     still_filter = "scale=1280:1280:force_original_aspect_ratio=decrease"
-    video = folder / "final.mp4"
     details = video_details(video, video.stat().st_mtime_ns)
     dimensions = COVER_FORMATS[cover_format]
     width, height, duration = dimensions["width"], dimensions["height"], details["duration"]
@@ -195,15 +194,17 @@ def generate_cover(folder, job, temporary, inputs, connection, cover_format):
         if index:
             roles.append(f"图 {len(images)} 是用户补充的内容素材「{asset['name']}」。")
     for asset in assets:
-        at = min(1, asset["duration"] / 2) if asset["kind"] == "video" else None
-        images.append(write_jpeg(folder / "evidence" / asset["file"],
-                                 temporary / f"input-{len(images)}.jpg", still_filter, at=at))
+        if asset["kind"] == "frame":
+            source, at = video, asset["at"]
+        else:
+            source = video.parent / "evidence" / asset["file"]
+            at = min(1, asset["duration"] / 2) if asset["kind"] == "video" else None
+        images.append(write_jpeg(source, temporary / f"input-{len(images)}.jpg", still_filter, at=at))
         roles.append(f"图 {len(images)} 是用户选定的任务素材「{asset['name']}」。")
     first_frame = len(images) + 1
     for at in (min(1, duration * .2), duration * .5):
         images.append(write_jpeg(video, temporary / f"input-{len(images)}.jpg", still_filter, at=at))
     roles.append(f"图 {first_frame} 和图 {len(images)} 是成片截图，用于理解视频内容和其中出现的对象。")
-    title, narration = approved_copy(folder, job)
     transcript = narration if len(narration) <= 8000 else narration[:6000] + "\n……\n" + narration[-2000:]
     prompt = "\n".join([
         "为下面的视频设计一张发布封面。参考图按顺序说明如下。",

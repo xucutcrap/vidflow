@@ -50,7 +50,7 @@ function Cover({job, live}) {
   const showCover = job.status === 'completed' && (job.film || job.productionMode !== 'composition') && !unavailable;
   return <span className={`wb-history-cover${live ? ' is-live' : ''}`} aria-hidden="true">
     {showCover
-      ? <img src={`/api/${job.film ? 'films' : 'jobs'}/${job.id}/cover.jpg?v=${job.version}`} loading="lazy" decoding="async"
+      ? <img src={`/api/${job.film ? 'films' : 'jobs'}/${job.id}/cover.jpg?v=${job.coverRevision || job.version}`} loading="lazy" decoding="async"
           alt="" onError={() => setUnavailable(true)}/>
       : <span className="wb-history-cover-placeholder">
           <Icon name={live ? 'camera' : 'waveform'} size={19}/>

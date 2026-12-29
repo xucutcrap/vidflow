@@ -402,9 +402,23 @@
 
 .wb-cover-footer p {
   overflow-wrap: anywhere;
+  flex: 1;
+}
+
+.wb-cover-footer .wb-model-link {
+  align-self: center;
+  max-width: 45%;
 }
 
 @media (max-width: 620px) {
+  .wb-cover-footer {
+    flex-wrap: wrap;
+  }
+
+  .wb-cover-footer p {
+    flex-basis: 100%;
+  }
+
   .wb-cover-editor-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;

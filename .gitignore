@@ -23,3 +23,4 @@ __pycache__/
 /docs/
 !/tests/test_skill_workbench.py
 !/tests/test_film_articles.py
+!/tests/test_film_covers.py

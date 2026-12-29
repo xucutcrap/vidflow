@@ -1,0 +1,423 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VidFlow 产品与技术架构</title>
+<style>
+*{box-sizing:border-box}
+html{background:#ded8cd}
+body{margin:0 auto;max-width:1800px;font-family:"Avenir Next","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+.mono{font-family:Menlo,"Cascadia Mono",monospace}
+section{margin:0 auto 22px;box-shadow:0 2px 10px #29241e15}
+svg{width:100%;display:block;height:auto}
+a{cursor:pointer}a:hover text{text-decoration:underline}
+@page{size:1600px 1000px;margin:0}
+@media print{section{margin:0;box-shadow:none;break-after:page}section:last-child{break-after:auto}body{width:1600px}svg{height:1000px}}
+</style><body>
+<section id="overview"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="group" aria-label="从五种创作入口到可编辑的视频工程"><title>从五种创作入口到可编辑的视频工程</title>
+<rect x="0" y="0" width="1600" height="1000" rx="0" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="60" y="30" width="40" height="40" rx="9" fill="#80522c" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<path transform="translate(64,34) scale(1.33)" fill="#fffefa" d="M2 4h4l6 16H8zM9 4h13l-2 4h-9.5zM12 11h6l-2 4h-2.5z"/>
+<text x="112" y="60" data-width="1600" font-size="29" fill="#29241e" font-weight="750" text-anchor="start">VidFlow</text>
+<path d="M246 36 L246 64" stroke="#c9bdac" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="268" y="58" data-width="1600" font-size="22" fill="#675d52" font-weight="600" text-anchor="start">产品与技术架构</text>
+<a href="#overview" aria-label="系统总览">
+<rect x="1076" y="30" width="146" height="40" rx="8" fill="#29241e" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1149" y="57" data-width="1600" font-size="19" fill="#fffefa" font-weight="650" text-anchor="middle">01  系统总览</text>
+</a>
+<a href="#product" aria-label="产品流程">
+<rect x="1234" y="30" width="146" height="40" rx="8" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1307" y="57" data-width="1600" font-size="19" fill="#675d52" font-weight="650" text-anchor="middle">02  产品流程</text>
+</a>
+<a href="#runtime" aria-label="执行时序">
+<rect x="1392" y="30" width="146" height="40" rx="8" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1465" y="57" data-width="1600" font-size="19" fill="#675d52" font-weight="650" text-anchor="middle">03  执行时序</text>
+</a>
+<text x="60" y="133" data-width="1480" font-size="45" fill="#29241e" font-weight="750" text-anchor="start">从五种创作入口到可编辑的视频工程</text>
+<text x="61" y="175" data-width="1480" font-size="23" fill="#675d52" font-weight="500" text-anchor="start">创作者选定素材与风格，Agent 规划分镜，本机绘制并合成视频。交付后仍能修改单个对象，保留历次成片。</text>
+<path d="M256 244 L456 244" stroke="#ba9a73" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(456 244) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#ba9a73"/>
+<circle cx="208" cy="244" r="34" fill="#f1e6d8" stroke="none" stroke-width="1.5"/>
+<g transform="translate(191.0 227.0) scale(1.4166666666666667)">
+<path d="M3 6v14h18V6M8 10l4 4 4-4M12 14V2M3 15h5l1.5 2h5L16 15h5" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="208" y="314" data-width="1600" font-size="26" fill="#29241e" font-weight="700" text-anchor="middle">导入内容</text>
+<text x="208" y="346" data-width="295" font-size="19" fill="#675d52" font-weight="500" text-anchor="middle">创意、文章、讲稿、录音、视频</text>
+<path d="M552 244 L752 244" stroke="#ba9a73" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(752 244) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#ba9a73"/>
+<circle cx="504" cy="244" r="34" fill="#f1e6d8" stroke="none" stroke-width="1.5"/>
+<g transform="translate(487.0 227.0) scale(1.4166666666666667)">
+<path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="504" y="314" data-width="1600" font-size="26" fill="#29241e" font-weight="700" text-anchor="middle">选择制作风格</text>
+<text x="504" y="346" data-width="295" font-size="19" fill="#675d52" font-weight="500" text-anchor="middle">锁定 Skill 版本，选择审核模式</text>
+<path d="M848 244 L1048 244" stroke="#ba9a73" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(1048 244) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#ba9a73"/>
+<circle cx="800" cy="244" r="34" fill="#f1e6d8" stroke="none" stroke-width="1.5"/>
+<g transform="translate(783.0 227.0) scale(1.4166666666666667)">
+<path d="M3 4h18v16H3zM3 9h18M10 9v11M6 9l4-5M13 9l4-5" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="800" y="314" data-width="1600" font-size="26" fill="#29241e" font-weight="700" text-anchor="middle">生成分镜</text>
+<text x="800" y="346" data-width="295" font-size="19" fill="#675d52" font-weight="500" text-anchor="middle">规划镜头，按时间点绘制</text>
+<path d="M1144 244 L1344 244" stroke="#ba9a73" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(1344 244) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#ba9a73"/>
+<circle cx="1096" cy="244" r="34" fill="#f1e6d8" stroke="none" stroke-width="1.5"/>
+<g transform="translate(1079.0 227.0) scale(1.4166666666666667)">
+<path d="M12 4H3v17h17V12M8 16l1-4L19 2l3 3-10 10zM16 5l3 3" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="1096" y="314" data-width="1600" font-size="26" fill="#29241e" font-weight="700" text-anchor="middle">预览与修改</text>
+<text x="1096" y="346" data-width="295" font-size="19" fill="#675d52" font-weight="500" text-anchor="middle">调整对象、字幕和音轨</text>
+<circle cx="1392" cy="244" r="34" fill="#e5f0e7" stroke="none" stroke-width="1.5"/>
+<g transform="translate(1375.0 227.0) scale(1.4166666666666667)">
+<path d="M21 12a9 9 0 1 1-5-8M8 11l4 4 10-11" stroke="#2d684e" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="1392" y="314" data-width="1600" font-size="26" fill="#29241e" font-weight="700" text-anchor="middle">验收与交付</text>
+<text x="1392" y="346" data-width="295" font-size="19" fill="#675d52" font-weight="500" text-anchor="middle">MP4 成片与可复用工程</text>
+<rect x="60" y="381" width="1480" height="154" rx="15" fill="#302a24" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="90" y="427" data-width="1600" font-size="25" fill="#fffefa" font-weight="680" text-anchor="start">浏览器工作台</text>
+<text x="304" y="427" data-width="1600" font-size="22" fill="#f3e9da" font-weight="550" text-anchor="start">React 19  /  Ant Design</text>
+<text x="1506" y="427" data-width="1600" font-size="21" fill="#fffefa" font-weight="550" text-anchor="end">视频创作    ·    项目管理    ·    参考视频    ·    制作风格    ·    用量统计</text>
+<path d="M90 456 L587 456" stroke="#655a4e" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path d="M1013 456 L1510 456" stroke="#655a4e" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="800" y="463" data-width="1600" font-size="19" fill="#efc795" font-weight="650" text-anchor="middle">同源 HTTP    /    提交操作、轮询进度</text>
+<text x="90" y="506" data-width="1600" font-size="25" fill="#fffefa" font-weight="680" text-anchor="start">Python 本机服务</text>
+<text x="304" y="506" data-width="1600" font-size="22" fill="#f3e9da" font-weight="550" text-anchor="start">server.py  /  Films</text>
+<text x="1506" y="506" data-width="1600" font-size="21" fill="#fffefa" font-weight="550" text-anchor="end">创建工程    ·    启动后台线程    ·    暂停与恢复    ·    按修订版本导出</text>
+<path d="M230.5 535 L230.5 590" stroke="#80522c" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(230.5 590) rotate(90) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="244.5" y="570" data-width="1600" font-size="17" fill="#80522c" font-weight="600" text-anchor="start">锁定版本</text>
+<rect x="60" y="592" width="341" height="194" rx="12" fill="#fffefa" stroke="#d9d1c4" stroke-width="1.6" stroke-dasharray="none"/>
+<g transform="translate(82.5 616.5) scale(1.2083333333333333)">
+<path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="125" y="640" data-width="263" font-size="24" fill="#29241e" font-weight="690" text-anchor="start">Skill 风格库</text>
+<text x="80" y="683" data-width="306" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">参考片拆解或导入规则</text>
+<text x="80" y="715" data-width="306" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">试片通过后由用户确认上架</text>
+<text x="80" y="760" data-width="310" font-size="15.5" fill="#80522c" font-weight="600" text-anchor="start" class="mono">skill_library.py</text>
+<path d="M230.5 786 L230.5 814" stroke="#2d684e" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(230.5 814) rotate(90) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#2d684e"/>
+<path d="M598.5 535 L598.5 590" stroke="#80522c" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(598.5 590) rotate(90) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="612.5" y="570" data-width="1600" font-size="17" fill="#80522c" font-weight="600" text-anchor="start">调度制作</text>
+<rect x="421" y="592" width="355" height="194" rx="12" fill="#fffefa" stroke="#d9d1c4" stroke-width="1.6" stroke-dasharray="none"/>
+<g transform="translate(443.5 616.5) scale(1.2083333333333333)">
+<path d="M3 4h18v16H3zM3 9h18M10 9v11M6 9l4-5M13 9l4-5" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="486" y="640" data-width="277" font-size="24" fill="#29241e" font-weight="690" text-anchor="start">分镜与编辑</text>
+<text x="441" y="683" data-width="320" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">Agent 划分分镜、生成绘图指令</text>
+<text x="441" y="715" data-width="320" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">按镜头预览，支持对象级修订</text>
+<text x="441" y="760" data-width="324" font-size="15.5" fill="#80522c" font-weight="600" text-anchor="start" class="mono">skill_films.py  /  skill_session.py</text>
+<path d="M598.5 786 L598.5 814" stroke="#2d684e" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(598.5 814) rotate(90) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#2d684e"/>
+<path d="M986.0 535 L986.0 590" stroke="#80522c" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(986.0 590) rotate(90) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="1000.0" y="570" data-width="1600" font-size="17" fill="#80522c" font-weight="600" text-anchor="start">执行渲染</text>
+<rect x="796" y="592" width="380" height="194" rx="12" fill="#fffefa" stroke="#d9d1c4" stroke-width="1.6" stroke-dasharray="none"/>
+<g transform="translate(818.5 616.5) scale(1.2083333333333333)">
+<path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6 0V2M9 19v3m6 0v-3M2 9h3m0 6H2M19 9h3m0 6h-3" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="861" y="640" data-width="302" font-size="24" fill="#29241e" font-weight="690" text-anchor="start">本机绘制与合成</text>
+<text x="816" y="683" data-width="345" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">Python / Pillow 或 C++ / Core Graphics</text>
+<text x="816" y="715" data-width="345" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">FFmpeg 混音、编码，检查音画同步</text>
+<text x="816" y="760" data-width="349" font-size="15.5" fill="#80522c" font-weight="600" text-anchor="start" class="mono">skill_engine.py</text>
+<path d="M986.0 786 L986.0 814" stroke="#2d684e" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(986.0 814) rotate(90) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#2d684e"/>
+<path d="M1368.0 535 L1368.0 590" stroke="#62537e" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"/>
+<path transform="translate(1368.0 590) rotate(90) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#62537e"/>
+<text x="1382.0" y="570" data-width="1600" font-size="17" fill="#62537e" font-weight="600" text-anchor="start">按需调用</text>
+<rect x="1196" y="592" width="344" height="194" rx="12" fill="#eeeaf6" stroke="#a99cbe" stroke-width="1.6" stroke-dasharray="6 5"/>
+<g transform="translate(1218.5 616.5) scale(1.2083333333333333)">
+<path d="M6 18a4 4 0 0 1-1-8 7 7 0 0 1 14 0 4 4 0 0 1-1 8zM12 20v-9m-3 3 3-3 3 3" stroke="#62537e" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="1261" y="640" data-width="266" font-size="24" fill="#29241e" font-weight="690" text-anchor="start">外部模型服务</text>
+<text x="1216" y="683" data-width="309" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">文案、听写、配音、绘图与审核</text>
+<text x="1216" y="715" data-width="309" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">可能发送正文、原音或抽样帧并计费</text>
+<text x="1216" y="760" data-width="313" font-size="15.5" fill="#62537e" font-weight="600" text-anchor="start">按模型设置选择服务商</text>
+<rect x="60" y="816" width="1116" height="95" rx="12" fill="#e5f0e7" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<g transform="translate(81.5 835.5) scale(0.9583333333333334)">
+<path d="M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0" stroke="#2d684e" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="116" y="855" data-width="1600" font-size="19" fill="#2d684e" font-weight="650" text-anchor="start" class="mono">skills/</text>
+<text x="80" y="890" data-width="340" font-size="18" fill="#29241e" font-weight="500" text-anchor="start">风格包、版本与试片记录</text>
+<g transform="translate(441.5 835.5) scale(0.9583333333333334)">
+<path d="M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0" stroke="#2d684e" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="476" y="855" data-width="1600" font-size="19" fill="#2d684e" font-weight="650" text-anchor="start" class="mono">films/&lt;id&gt;/</text>
+<text x="440" y="890" data-width="340" font-size="18" fill="#29241e" font-weight="500" text-anchor="start">工程、快照、回执、镜头缓存与修订</text>
+<g transform="translate(816.5 835.5) scale(0.9583333333333334)">
+<path d="M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0M3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0" stroke="#2d684e" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="851" y="855" data-width="1600" font-size="19" fill="#2d684e" font-weight="650" text-anchor="start" class="mono">films/&lt;id&gt;/exports/</text>
+<text x="815" y="890" data-width="340" font-size="18" fill="#29241e" font-weight="500" text-anchor="start">各版成片、字幕与验收报告</text>
+<rect x="1196" y="816" width="344" height="95" rx="12" fill="#eee9e1" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1216" y="852" data-width="1600" font-size="20" fill="#29241e" font-weight="680" text-anchor="start">历史项目兼容路径</text>
+<text x="1216" y="889" data-width="1600" font-size="19" fill="#675d52" font-weight="550" text-anchor="start">Jobs  /  Node.js  /  Remotion</text>
+<text x="62" y="940" data-width="1600" font-size="17" fill="#2d684e" font-weight="650" text-anchor="start">本机数据目录   .video-workbench/</text>
+<text x="414" y="940" data-width="1600" font-size="17" fill="#675d52" font-weight="550" text-anchor="start">用量统计合并 Films 工程日志与 usage.sqlite3 账本，展示模型请求、Token 和耗时。</text>
+<path d="M60 953 L1540 953" stroke="#d9d1c4" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="60" y="982" data-width="1150" font-size="16" fill="#675d52" font-weight="500" text-anchor="start">实现依据    workbench/web/app.jsx   ·   server.py   ·   skill_films.py   ·   skill_engine.py   ·   picture_cache.py</text>
+<text x="1540" y="982" data-width="1600" font-size="16" fill="#675d52" font-weight="600" text-anchor="end">2026.12.29    /    f3b9683 + 工作区    /    01 / 03</text>
+</svg></section>
+<section id="product"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="group" aria-label="创作者在哪些环节可以介入？"><title>创作者在哪些环节可以介入？</title>
+<rect x="0" y="0" width="1600" height="1000" rx="0" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="60" y="30" width="40" height="40" rx="9" fill="#80522c" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<path transform="translate(64,34) scale(1.33)" fill="#fffefa" d="M2 4h4l6 16H8zM9 4h13l-2 4h-9.5zM12 11h6l-2 4h-2.5z"/>
+<text x="112" y="60" data-width="1600" font-size="29" fill="#29241e" font-weight="750" text-anchor="start">VidFlow</text>
+<path d="M246 36 L246 64" stroke="#c9bdac" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="268" y="58" data-width="1600" font-size="22" fill="#675d52" font-weight="600" text-anchor="start">产品与技术架构</text>
+<a href="#overview" aria-label="系统总览">
+<rect x="1076" y="30" width="146" height="40" rx="8" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1149" y="57" data-width="1600" font-size="19" fill="#675d52" font-weight="650" text-anchor="middle">01  系统总览</text>
+</a>
+<a href="#product" aria-label="产品流程">
+<rect x="1234" y="30" width="146" height="40" rx="8" fill="#29241e" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1307" y="57" data-width="1600" font-size="19" fill="#fffefa" font-weight="650" text-anchor="middle">02  产品流程</text>
+</a>
+<a href="#runtime" aria-label="执行时序">
+<rect x="1392" y="30" width="146" height="40" rx="8" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1465" y="57" data-width="1600" font-size="19" fill="#675d52" font-weight="650" text-anchor="middle">03  执行时序</text>
+</a>
+<text x="60" y="133" data-width="1480" font-size="45" fill="#29241e" font-weight="750" text-anchor="start">创作者在哪些环节可以介入？</text>
+<text x="61" y="175" data-width="1480" font-size="23" fill="#675d52" font-weight="500" text-anchor="start">文章或笔记默认分阶段审核，其余入口默认全自动。两种模式都保留可编辑的工程，制作中可以暂停。</text>
+<rect x="60" y="216" width="32" height="30" rx="6" fill="#80522c" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="76" y="238" data-width="1600" font-size="17" fill="#fffefa" font-weight="700" text-anchor="middle">A</text>
+<text x="106" y="239" data-width="1600" font-size="24" fill="#29241e" font-weight="700" text-anchor="start">从内容开始</text>
+<rect x="853" y="216" width="32" height="30" rx="6" fill="#80522c" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="869" y="238" data-width="1600" font-size="17" fill="#fffefa" font-weight="700" text-anchor="middle">B</text>
+<text x="899" y="239" data-width="1600" font-size="24" fill="#29241e" font-weight="700" text-anchor="start">选择制作方式</text>
+<g transform="translate(69.0 267.0) scale(1.0)">
+<path d="M10 3Q10 12 2 12Q10 12 10 21Q10 12 18 12Q10 12 10 3M19 2v6M16 5h6" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="106" y="285" data-width="1600" font-size="21" fill="#29241e" font-weight="650" text-anchor="start">一句话创意</text>
+<text x="260" y="285" data-width="314" font-size="19" fill="#675d52" font-weight="500" text-anchor="start">按创意、时长和画幅生成动画</text>
+<path d="M60 304 L566 304" stroke="#d9d1c4" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path d="M575 279 L598 279" stroke="#b69879" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<g transform="translate(69.0 322.0) scale(1.0)">
+<path d="M5 2h10l4 4v16H5zM14 2v6h5M9 12h6m-6 4h5" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="106" y="340" data-width="1600" font-size="21" fill="#29241e" font-weight="650" text-anchor="start">文章或笔记</text>
+<text x="260" y="340" data-width="314" font-size="19" fill="#675d52" font-weight="500" text-anchor="start">提取原文，改写成口播稿并配音</text>
+<path d="M60 359 L566 359" stroke="#d9d1c4" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path d="M575 334 L598 334" stroke="#b69879" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<g transform="translate(69.0 377.0) scale(1.0)">
+<path d="M5 2h10l4 4v16H5zM14 2v6h5M9 12h6m-6 4h5" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="106" y="395" data-width="1600" font-size="21" fill="#29241e" font-weight="650" text-anchor="start">现成讲稿</text>
+<text x="260" y="395" data-width="314" font-size="19" fill="#675d52" font-weight="500" text-anchor="start">保留原稿，生成逐句对时的旁白</text>
+<path d="M60 414 L566 414" stroke="#d9d1c4" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path d="M575 389 L598 389" stroke="#b69879" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<g transform="translate(69.0 432.0) scale(1.0)">
+<path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="106" y="450" data-width="1600" font-size="21" fill="#29241e" font-weight="650" text-anchor="start">口播录音</text>
+<text x="260" y="450" data-width="314" font-size="19" fill="#675d52" font-weight="500" text-anchor="start">听写或导入原速字幕，沿用人声</text>
+<path d="M60 469 L566 469" stroke="#d9d1c4" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path d="M575 444 L598 444" stroke="#b69879" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<g transform="translate(69.0 487.0) scale(1.0)">
+<path d="M3 4h18v16H3zM10 8l6 4-6 4z" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="106" y="505" data-width="1600" font-size="21" fill="#29241e" font-weight="650" text-anchor="start">出镜视频</text>
+<text x="260" y="505" data-width="314" font-size="19" fill="#675d52" font-weight="500" text-anchor="start">保留真人画面，叠加动画和图解</text>
+<path d="M575 499 L598 499" stroke="#b69879" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path d="M598 279 L598 499" stroke="#b69879" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path d="M598 389 L629 389" stroke="#80522c" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(629 389) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<rect x="631" y="264" width="176" height="250" rx="12" fill="#302a24" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<g transform="translate(701.0 292.0) scale(1.5)">
+<path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3" stroke="#f3c995" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="719" y="363" data-width="1600" font-size="24" fill="#fffefa" font-weight="700" text-anchor="middle">新建工程</text>
+<text x="719" y="401" data-width="1600" font-size="19" fill="#f3e9da" font-weight="500" text-anchor="middle">锁定风格版本</text>
+<path d="M658 424 L780 424" stroke="#615448" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="719" y="457" data-width="1600" font-size="17" fill="#d1c6b8" font-weight="500" text-anchor="middle">默认风格</text>
+<text x="719" y="487" data-width="1600" font-size="21" fill="#fffefa" font-weight="650" text-anchor="middle">跟随创意</text>
+<path d="M807 389H831V307H852M831 389V458H852" stroke="#80522c" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(852 307) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<path transform="translate(852 458) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<rect x="854" y="262" width="686" height="90" rx="12" fill="#e5f0e7" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="874" y="290" width="107" height="32" rx="6" fill="#2d684e" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="927.5" y="312" data-width="99" font-size="18" fill="#fffefa" font-weight="650" text-anchor="middle">全自动</text>
+<text x="1002" y="314" data-width="515" font-size="21" fill="#2d684e" font-weight="620" text-anchor="start">连续完成制作和质检，通过后直接交付。</text>
+<rect x="854" y="371" width="686" height="143" rx="12" fill="#fffefa" stroke="#d9d1c4" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="876" y="406" data-width="1600" font-size="21" fill="#80522c" font-weight="660" text-anchor="start">分阶段审核</text>
+<text x="1517" y="405" data-width="1600" font-size="18" fill="#675d52" font-weight="500" text-anchor="end">文章先确认原文，再进入文案审核</text>
+<text x="942" y="454" data-width="1600" font-size="22" fill="#29241e" font-weight="680" text-anchor="middle">文案</text>
+<text x="942" y="487" data-width="1600" font-size="18" fill="#675d52" font-weight="500" text-anchor="middle">校稿与试听</text>
+<path d="M999 448 L1050 448" stroke="#b69879" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(1050 448) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#b69879"/>
+<text x="1108" y="454" data-width="1600" font-size="22" fill="#29241e" font-weight="680" text-anchor="middle">分镜</text>
+<text x="1108" y="487" data-width="1600" font-size="18" fill="#675d52" font-weight="500" text-anchor="middle">检查画面</text>
+<path d="M1165 448 L1216 448" stroke="#b69879" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(1216 448) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#b69879"/>
+<text x="1274" y="454" data-width="1600" font-size="22" fill="#29241e" font-weight="680" text-anchor="middle">关键镜头</text>
+<text x="1274" y="487" data-width="1600" font-size="18" fill="#675d52" font-weight="500" text-anchor="middle">看带声预览</text>
+<path d="M1331 448 L1382 448" stroke="#b69879" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(1382 448) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#b69879"/>
+<text x="1440" y="454" data-width="1600" font-size="22" fill="#29241e" font-weight="680" text-anchor="middle">成片</text>
+<text x="1440" y="487" data-width="1600" font-size="18" fill="#675d52" font-weight="500" text-anchor="middle">确认交付</text>
+<rect x="60" y="546" width="1480" height="113" rx="10" fill="#eee8df" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<g transform="translate(83.0 585.0) scale(1.4166666666666667)">
+<path d="M4 11a8 8 0 0 1 14-4l3 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-3-3m0 6v-6h6" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="135" y="592" data-width="1600" font-size="23" fill="#29241e" font-weight="680" text-anchor="start">交付后修改</text>
+<text x="135" y="625" data-width="1600" font-size="18" fill="#675d52" font-weight="500" text-anchor="start">从项目管理重新打开</text>
+<path d="M338 601 L379 601" stroke="#80522c" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(379 601) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="402" y="592" data-width="1600" font-size="22" fill="#29241e" font-weight="660" text-anchor="start">选中分镜或对象</text>
+<text x="402" y="625" data-width="335" font-size="18" fill="#675d52" font-weight="500" text-anchor="start">调整文字、位移、缩放或可见性</text>
+<path d="M734 601 L775 601" stroke="#80522c" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(775 601) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="798" y="592" data-width="1600" font-size="22" fill="#29241e" font-weight="660" text-anchor="start">保存修订并重渲染</text>
+<text x="798" y="625" data-width="335" font-size="18" fill="#675d52" font-weight="500" text-anchor="start">复用输入未变且校验通过的镜头</text>
+<path d="M1130 601 L1171 601" stroke="#80522c" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(1171 601) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="1194" y="592" data-width="1600" font-size="22" fill="#29241e" font-weight="660" text-anchor="start">导出新版本</text>
+<text x="1194" y="625" data-width="335" font-size="18" fill="#675d52" font-weight="500" text-anchor="start">保留旧成片，可回看或恢复修订</text>
+<rect x="60" y="697" width="32" height="30" rx="6" fill="#80522c" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="76" y="719" data-width="1600" font-size="17" fill="#fffefa" font-weight="700" text-anchor="middle">C</text>
+<text x="106" y="720" data-width="1600" font-size="24" fill="#29241e" font-weight="700" text-anchor="start">把风格复用到下一个项目</text>
+<text x="1540" y="720" data-width="1600" font-size="19" fill="#675d52" font-weight="500" text-anchor="end">项目内修改只影响当前工程。更新自定义 Skill 需要重新验证。</text>
+<rect x="60" y="750" width="1480" height="157" rx="12" fill="#fffefa" stroke="#d9d1c4" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="208" y="795" data-width="252" font-size="21" fill="#80522c" font-weight="680" text-anchor="middle">创建自定义 Skill</text>
+<text x="208" y="837" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">描述风格、本地包、GitHub</text>
+<text x="208" y="869" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">参考视频或已有工程</text>
+<path d="M331 789 L381 789" stroke="#b69879" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(381 789) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#b69879"/>
+<text x="504" y="795" data-width="252" font-size="21" fill="#80522c" font-weight="680" text-anchor="middle">检查规则与权限</text>
+<text x="504" y="837" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">补齐缺项，按版本授权</text>
+<text x="504" y="869" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">保留可编辑的图层或对象</text>
+<path d="M627 789 L677 789" stroke="#b69879" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(677 789) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#b69879"/>
+<text x="800" y="795" data-width="252" font-size="21" fill="#80522c" font-weight="680" text-anchor="middle">制作 10–15 秒试片</text>
+<text x="800" y="837" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">检查画面、声音与可编辑性</text>
+<text x="800" y="869" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">未通过则修订后再试</text>
+<path d="M923 789 L973 789" stroke="#b69879" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(973 789) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#b69879"/>
+<text x="1096" y="795" data-width="252" font-size="21" fill="#80522c" font-weight="680" text-anchor="middle">用户确认上架</text>
+<text x="1096" y="837" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">观看通过验收的试片</text>
+<text x="1096" y="869" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">新项目可选该版本</text>
+<path d="M1219 789 L1269 789" stroke="#b69879" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(1269 789) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#b69879"/>
+<text x="1392" y="795" data-width="252" font-size="21" fill="#2d684e" font-weight="680" text-anchor="middle">工程锁定快照</text>
+<text x="1392" y="837" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">保存规则、素材和版本号</text>
+<text x="1392" y="869" data-width="267" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="middle">风格更新不影响旧工程</text>
+<path d="M60 953 L1540 953" stroke="#d9d1c4" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="60" y="982" data-width="1150" font-size="16" fill="#675d52" font-weight="500" text-anchor="start">实现依据    workbench/web/new-project.jsx   ·   web/skill-editor.jsx   ·   web/skill-library.jsx   ·   skill_library.py   ·   skill_films.py</text>
+<text x="1540" y="982" data-width="1600" font-size="16" fill="#675d52" font-weight="600" text-anchor="end">2026.12.29    /    f3b9683 + 工作区    /    02 / 03</text>
+</svg></section>
+<section id="runtime"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="group" aria-label="一个工程如何执行、等待审核与恢复？"><title>一个工程如何执行、等待审核与恢复？</title>
+<rect x="0" y="0" width="1600" height="1000" rx="0" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="60" y="30" width="40" height="40" rx="9" fill="#80522c" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<path transform="translate(64,34) scale(1.33)" fill="#fffefa" d="M2 4h4l6 16H8zM9 4h13l-2 4h-9.5zM12 11h6l-2 4h-2.5z"/>
+<text x="112" y="60" data-width="1600" font-size="29" fill="#29241e" font-weight="750" text-anchor="start">VidFlow</text>
+<path d="M246 36 L246 64" stroke="#c9bdac" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="268" y="58" data-width="1600" font-size="22" fill="#675d52" font-weight="600" text-anchor="start">产品与技术架构</text>
+<a href="#overview" aria-label="系统总览">
+<rect x="1076" y="30" width="146" height="40" rx="8" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1149" y="57" data-width="1600" font-size="19" fill="#675d52" font-weight="650" text-anchor="middle">01  系统总览</text>
+</a>
+<a href="#product" aria-label="产品流程">
+<rect x="1234" y="30" width="146" height="40" rx="8" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1307" y="57" data-width="1600" font-size="19" fill="#675d52" font-weight="650" text-anchor="middle">02  产品流程</text>
+</a>
+<a href="#runtime" aria-label="执行时序">
+<rect x="1392" y="30" width="146" height="40" rx="8" fill="#29241e" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="1465" y="57" data-width="1600" font-size="19" fill="#fffefa" font-weight="650" text-anchor="middle">03  执行时序</text>
+</a>
+<text x="60" y="133" data-width="1480" font-size="45" fill="#29241e" font-weight="750" text-anchor="start">一个工程如何执行、等待审核与恢复？</text>
+<text x="61" y="175" data-width="1480" font-size="23" fill="#675d52" font-weight="500" text-anchor="start">以分阶段制作的规则型 Skill 为例。Python 服务持有工程状态，浏览器轮询进度，关闭页面后后台线程仍可继续。</text>
+<rect x="60" y="211" width="1020" height="697" rx="12" fill="#fffefa" stroke="#d9d1c4" stroke-width="1.5" stroke-dasharray="none"/>
+<rect x="87" y="236" width="168" height="76" rx="8" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="171" y="267" data-width="1600" font-size="21" fill="#29241e" font-weight="680" text-anchor="middle">创作工作台</text>
+<text x="171" y="295" data-width="1600" font-size="17" fill="#29241e" font-weight="550" text-anchor="middle">React</text>
+<path d="M171 312 L171 878" stroke="#d0c4b6" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 6"/>
+<rect x="280" y="236" width="168" height="76" rx="8" fill="#f8f5ef" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="364" y="267" data-width="1600" font-size="21" fill="#29241e" font-weight="680" text-anchor="middle">HTTP 接口</text>
+<text x="364" y="295" data-width="1600" font-size="17" fill="#29241e" font-weight="550" text-anchor="middle">server.py</text>
+<path d="M364 312 L364 878" stroke="#d0c4b6" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 6"/>
+<rect x="484" y="236" width="168" height="76" rx="8" fill="#f1e6d8" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="568" y="267" data-width="1600" font-size="21" fill="#80522c" font-weight="680" text-anchor="middle">工程编排</text>
+<text x="568" y="295" data-width="1600" font-size="17" fill="#80522c" font-weight="550" text-anchor="middle">Films</text>
+<path d="M568 312 L568 878" stroke="#d0c4b6" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 6"/>
+<rect x="689" y="236" width="168" height="76" rx="8" fill="#e5f0e7" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="773" y="267" data-width="1600" font-size="21" fill="#2d684e" font-weight="680" text-anchor="middle">绘制与存储</text>
+<text x="773" y="295" data-width="1600" font-size="17" fill="#2d684e" font-weight="550" text-anchor="middle">本机执行</text>
+<path d="M773 312 L773 878" stroke="#d0c4b6" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 6"/>
+<rect x="890" y="236" width="168" height="76" rx="8" fill="#eeeaf6" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="974" y="267" data-width="1600" font-size="21" fill="#62537e" font-weight="680" text-anchor="middle">模型服务</text>
+<text x="974" y="295" data-width="1600" font-size="17" fill="#62537e" font-weight="550" text-anchor="middle">按需外发</text>
+<path d="M974 312 L974 878" stroke="#d0c4b6" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 6"/>
+<path d="M171 355 L364 355" stroke="#80522c" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(364 355) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="267.5" y="345" data-width="185" font-size="17" fill="#80522c" font-weight="620" text-anchor="middle">POST /api/films</text>
+<path d="M364 387 L568 387" stroke="#80522c" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(568 387) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="466.0" y="377" data-width="196" font-size="17" fill="#80522c" font-weight="620" text-anchor="middle">create · 校验版本</text>
+<path d="M568 419 L773 419" stroke="#2d684e" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(773 419) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#2d684e"/>
+<text x="670.5" y="409" data-width="197" font-size="17" fill="#2d684e" font-weight="620" text-anchor="middle">写入快照与工程</text>
+<path d="M568 453 L364 453" stroke="#675d52" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path transform="translate(364 453) rotate(180) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#675d52"/>
+<text x="466.0" y="443" data-width="196" font-size="17" fill="#675d52" font-weight="620" text-anchor="middle">启动后台线程</text>
+<path d="M364 487 L171 487" stroke="#675d52" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path transform="translate(171 487) rotate(180) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#675d52"/>
+<text x="267.5" y="477" data-width="185" font-size="17" fill="#675d52" font-weight="620" text-anchor="middle">202 · 返回工程 ID</text>
+<rect x="80" y="505" width="980" height="36" rx="6" fill="#f1ede6" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="98" y="530" data-width="1600" font-size="17.5" fill="#29241e" font-weight="620" text-anchor="start">制作期间   /   工作台轮询 GET /api/films/{id}，前台运行或生成预览时约每 1.2 秒一次</text>
+<path d="M568 584 L974 584" stroke="#62537e" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(974 584) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#62537e"/>
+<text x="771.0" y="574" data-width="398" font-size="17" fill="#62537e" font-weight="620" text-anchor="middle">按需请求分镜规划与绘图程序</text>
+<path d="M974 619 L568 619" stroke="#62537e" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path transform="translate(568 619) rotate(180) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#62537e"/>
+<text x="771.0" y="609" data-width="398" font-size="17" fill="#62537e" font-weight="620" text-anchor="middle">返回结果，工程按输入保存调用回执</text>
+<path d="M568 654 L773 654" stroke="#2d684e" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(773 654) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#2d684e"/>
+<text x="670.5" y="644" data-width="197" font-size="17" fill="#2d684e" font-weight="620" text-anchor="middle">沙箱绘制与预览</text>
+<path d="M568 689 L974 689" stroke="#62537e" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(974 689) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#62537e"/>
+<text x="771.0" y="679" data-width="398" font-size="17" fill="#62537e" font-weight="620" text-anchor="middle">提交抽样帧复核，未通过则局部返工</text>
+<rect x="80" y="708" width="980" height="36" rx="6" fill="#f1ede6" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="98" y="733" data-width="1600" font-size="17.5" fill="#29241e" font-weight="620" text-anchor="start">等待确认   /   以分镜审核为例，工程进入 review，用户确认后继续制作</text>
+<path d="M171 783 L364 783" stroke="#80522c" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(364 783) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="267.5" y="773" data-width="185" font-size="17" fill="#80522c" font-weight="620" text-anchor="middle">POST · approve</text>
+<path d="M364 817 L568 817" stroke="#80522c" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(568 817) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#80522c"/>
+<text x="466.0" y="807" data-width="196" font-size="17" fill="#80522c" font-weight="620" text-anchor="middle">校验任务与修订版本</text>
+<path d="M568 851 L773 851" stroke="#2d684e" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<path transform="translate(773 851) rotate(0) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#2d684e"/>
+<text x="670.5" y="841" data-width="197" font-size="17" fill="#2d684e" font-weight="620" text-anchor="middle">渲染、混音与验收</text>
+<path d="M364 882 L171 882" stroke="#675d52" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path transform="translate(171 882) rotate(180) scale(1)" d="M0 0L-10 -5.5L-10 5.5Z" fill="#675d52"/>
+<text x="267.5" y="872" data-width="185" font-size="17" fill="#675d52" font-weight="620" text-anchor="middle">读取预览或成片</text>
+<rect x="1106" y="211" width="434" height="193" rx="12" fill="#fffefa" stroke="#d9d1c4" stroke-width="1.5" stroke-dasharray="none"/>
+<g transform="translate(1129.0 235.0) scale(1.0833333333333333)">
+<path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="1168" y="256" data-width="1600" font-size="22" fill="#80522c" font-weight="700" text-anchor="start">单机部署与访问</text>
+<text x="1128" y="295" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">默认监听 127.0.0.1:8765。</text>
+<text x="1128" y="325" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">server.lock 让每个数据目录只运行一个实例。</text>
+<text x="1128" y="355" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">工作区另有可选局域网监听，无登录保护。</text>
+<text x="1128" y="385" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">仅适合可信网络。</text>
+<rect x="1106" y="421" width="434" height="248" rx="12" fill="#fffefa" stroke="#d9d1c4" stroke-width="1.5" stroke-dasharray="none"/>
+<g transform="translate(1129.0 445.0) scale(1.0833333333333333)">
+<path d="M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6 0V2M9 19v3m6 0v-3M2 9h3m0 6H2M19 9h3m0 6h-3" stroke="#80522c" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="1168" y="466" data-width="1600" font-size="22" fill="#80522c" font-weight="700" text-anchor="start">并发与一致性</text>
+<text x="1128" y="505" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">互斥锁保证同一工程的制作任务串行执行。</text>
+<text x="1128" y="535" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">generation 拦截过期任务写入。</text>
+<text x="1128" y="565" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">revision 用于校验用户编辑的版本。</text>
+<text x="1128" y="595" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">高清渲染先出一镜供确认，之后最多</text>
+<text x="1128" y="625" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">两镜并行，并等待各自的上游镜头就绪。</text>
+<text x="1128" y="655" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">工程状态写入临时文件后原子替换。</text>
+<rect x="1106" y="686" width="434" height="222" rx="12" fill="#e5f0e7" stroke="none" stroke-width="1.5" stroke-dasharray="none"/>
+<g transform="translate(1129.0 710.0) scale(1.0833333333333333)">
+<path d="M4 11a8 8 0 0 1 14-4l3 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-3-3m0 6v-6h6" stroke="#2d684e" stroke-width="1.75" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+</g>
+<text x="1168" y="731" data-width="1600" font-size="22" fill="#2d684e" font-weight="700" text-anchor="start">中断与计费保护</text>
+<text x="1128" y="770" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">重启时检查运行中工程的调用回执。</text>
+<text x="1128" y="800" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">结果已保存则复用，缺失且可能计费时</text>
+<text x="1128" y="830" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">进入 billing，等用户确认是否重发。</text>
+<text x="1128" y="860" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">质检阻断或修复超限时可进入 paused，</text>
+<text x="1128" y="890" data-width="394" font-size="18.5" fill="#29241e" font-weight="500" text-anchor="start">修改后再继续制作。</text>
+<path d="M60 953 L1540 953" stroke="#d9d1c4" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="none"/>
+<text x="60" y="982" data-width="1150" font-size="16" fill="#675d52" font-weight="500" text-anchor="start">实现依据    workbench/server.py   ·   skill_films.py   ·   skill_session.py   ·   skill_engine.py   ·   web/skill-editor.jsx</text>
+<text x="1540" y="982" data-width="1600" font-size="16" fill="#675d52" font-weight="600" text-anchor="end">2026.12.29    /    f3b9683 + 工作区    /    03 / 03</text>
+</svg></section></body></html>

@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 from . import collage, usage, direction, pace, quick_motion
 from .commercial import VERSION as CINEMA_VERSION, narration_slice
 from .cover_design import cover_inputs, generate_cover, image_connection
-from .publication import COVER_FORMATS, cover_status, format_cover, video_details
+from .publication import COVER_FORMATS, approved_copy, cover_status, format_cover, video_details
 from .contracts import can_resume, article_url, normalize, x_post_url, pasted_article, validate_draft, validate_script, validate_storyboard
 from .styles import directed_style, resolve_style, video_preset_snapshot
 from .picture_cache import ReviewRenderer
@@ -747,7 +747,7 @@ class Jobs:
         try:
             with tempfile.TemporaryDirectory(prefix="cover-", dir=self.root) as work:
                 with self.ledger.bind(job_id, "cover"), usage.track("定制封面", cause="redo" if format_cover(folder, style).exists() else "first"):
-                    generated = generate_cover(folder, job, Path(work), inputs, connection, style)
+                    generated = generate_cover(video, *approved_copy(folder, job), Path(work), inputs, connection, style)
                 with self.lock:
                     current = self.read(job_id)
                     if (current["status"] != "completed" or current["version"] != job["version"]
